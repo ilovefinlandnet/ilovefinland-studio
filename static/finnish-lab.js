@@ -3428,7 +3428,7 @@
     const allEps = getAllPodcastEpisodes();
     const curEp = allEps.find((x) => x.id === state.podcastEpisodeId) || allEps[0];
     const podItems = getPodcastItems(curEp);
-    const podQs = buildQuestionsFromItems(podItems, `🎧 ${curEp.title}`);
+    const podQs = buildQuestionsFromItems(podItems, curEp.title);
     const savedQs = buildQuestionsFromItems((state.flashcards || []).slice(0, 14), "⭐ Saved Words");
     const extraA1 = [
       { topic: "A1 Numbers & Time", promptFi: "Paljonko kello on? Kello on ___ (9).", promptEn: "What time is it? It is nine o'clock.", answer: "yhdeksän", fullFi: "Kello on yhdeksän.", fullEn: "It is nine o'clock.", tip: "7 = seitsemän, 8 = kahdeksan, 9 = yhdeksän, 10 = kymmenen.", opts: ["yhdeksän", "kahdeksan", "seitsemän"] },

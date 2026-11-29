@@ -2728,10 +2728,117 @@
   let activeIdeaStatus = "suggested";
   let activeIdeaSort = "latest";
   let activeIdeaSearch = "";
+  let hideCoveredIdeas = false;
   let ideasVisibleCount = 12;
   let cachedSuggestions = [];
   let lastScanData = null;
   let activeModalStory = null;
+
+  const IDEA_STOPWORDS = new Set([
+    "the", "and", "for", "with", "from", "that", "this", "into", "over", "after", "about",
+    "have", "will", "says", "said", "more", "than", "your", "their", "what", "when", "where",
+    "finland", "finnish", "helsinki", "news", "report", "new", "year", "years", "first", "how"
+  ]);
+
+  function tokenizeIdeaHeadline(title) {
+    return new Set(
+      String(title || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9äöå\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 3 && !IDEA_STOPWORDS.has(w))
+    );
+  }
+
+  function clusterDuplicateIdeas(items) {
+    const clusters = [];
+    for (const raw of items) {
+      const tokens = tokenizeIdeaHeadline(raw.title);
+      let matched = null;
+      if (tokens.size >= 3) {
+        for (const c of clusters) {
+          if (c._tokens.size < 3) continue;
+          let inter = 0;
+          tokens.forEach((t) => { if (c._tokens.has(t)) inter++; });
+          const union = tokens.size + c._tokens.size - inter;
+          if (inter >= 2 && union > 0 && inter / union >= 0.48) {
+            matched = c;
+            break;
+          }
+        }
+      }
+      if (matched) {
+        const outletName = raw.outlet || "Verified Source";
+        if (!matched._clusterSources.some((s) => s.outlet === outletName)) {
+          matched._clusterSources.push({
+            outlet: outletName,
+            url: raw.source_url || "",
+            title: raw.title || "",
+          });
+        }
+        matched._clusterCount = matched._clusterSources.length;
+        if ((raw.priority_rank || 2) < (matched.priority_rank || 2)) {
+          matched.priority_rank = raw.priority_rank;
+        }
+        if (raw.is_breaking) matched.is_breaking = true;
+      } else {
+        clusters.push({
+          ...raw,
+          _tokens: tokens,
+          _clusterCount: 1,
+          _clusterSources: [{
+            outlet: raw.outlet || "Verified Source",
+            url: raw.source_url || "",
+            title: raw.title || "",
+          }],
+        });
+      }
+    }
+    return clusters;
+  }
+
+  function openReelFromIdea(idea) {
+    if (!idea) return;
+    switchView("reel-studio");
+    setTimeout(() => {
+      const titleInput = $("reel-title-input");
+      if (titleInput) {
+        titleInput.value = (idea.title || "Finland Reel").slice(0, 90);
+        titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+        titleInput.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      if (navigator.clipboard && idea.angle) {
+        navigator.clipboard.writeText(`${idea.title}\n\n${idea.angle}`).catch(() => {});
+      }
+      showToast("Story sent to Reels Studio — title loaded & brief copied.", "success");
+    }, 120);
+  }
+
+  async function dismissOldIdeas() {
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const oldItems = (cachedSuggestions || []).filter((i) => {
+      if ((i.status || "suggested") !== "suggested") return false;
+      const rawDate = i.published_time || i.created_at;
+      if (!rawDate) return false;
+      const t = new Date(String(rawDate).replace(" ", "T")).getTime();
+      return !isNaN(t) && t < cutoff;
+    });
+    if (!oldItems.length) {
+      showToast("No active suggestions older than 7 days.", "info");
+      return;
+    }
+    oldItems.forEach((i) => { i.status = "dismissed"; });
+    renderIdeasCards();
+    showToast(`Archived ${oldItems.length} older suggestion${oldItems.length === 1 ? "" : "s"} (recoverable in Dismissed).`, "success");
+    await Promise.allSettled(
+      oldItems.map((i) =>
+        api("/api/calendar/plan/action", {
+          method: "POST",
+          body: JSON.stringify({ action: "dismiss", id: i.id }),
+        })
+      )
+    );
+  }
 
   function formatIdeaDate(dateStr) {
     if (!dateStr) return "Today";
@@ -2807,6 +2914,111 @@
     }
   }
 
+  function updateIdeaSectionCounts(baseList) {
+    const counts = { all: baseList.length };
+    baseList.forEach((i) => {
+      const sec = i.section || "News";
+      counts[sec] = (counts[sec] || 0) + 1;
+    });
+    document.querySelectorAll("#ideas-section-pills .ideas-sec-count").forEach((el) => {
+      const key = el.dataset.countFor;
+      const val = counts[key] || 0;
+      el.textContent = val > 0 ? String(val) : "0";
+    });
+  }
+
+  function renderTopPicks(clusteredList) {
+    const wrap = $("ideas-top-picks-wrap");
+    const container = $("ideas-top-picks");
+    if (!wrap || !container) return;
+
+    // Only show Top Picks on Active Suggestions when not searching and on All/Finland
+    const shouldShow =
+      activeIdeaStatus === "suggested" &&
+      !activeIdeaSearch.trim() &&
+      activeIdeaScope !== "international" &&
+      clusteredList.length >= 3;
+
+    if (!shouldShow) {
+      wrap.classList.add("hidden");
+      container.innerHTML = "";
+      return;
+    }
+
+    const candidates = clusteredList
+      .filter((i) => !i.is_covered)
+      .slice()
+      .sort((a, b) => {
+        const aIntl = a.priority_rank === 3 || (a.region || "").toLowerCase() === "international" ? 1 : 0;
+        const bIntl = b.priority_rank === 3 || (b.region || "").toLowerCase() === "international" ? 1 : 0;
+        if (aIntl !== bIntl) return aIntl - bIntl;
+        const aScore = (a.is_breaking ? 100 : 0) + ((a._clusterCount || 1) - 1) * 25 + (a.priority_rank === 1 ? 30 : 0);
+        const bScore = (b.is_breaking ? 100 : 0) + ((b._clusterCount || 1) - 1) * 25 + (b.priority_rank === 1 ? 30 : 0);
+        if (aScore !== bScore) return bScore - aScore;
+        return (b.id || 0) - (a.id || 0);
+      })
+      .slice(0, 3);
+
+    if (!candidates.length) {
+      wrap.classList.add("hidden");
+      container.innerHTML = "";
+      return;
+    }
+
+    wrap.classList.remove("hidden");
+    container.innerHTML = candidates
+      .map((idea, idx) => {
+        const dateStr = formatRelativeTime(idea.published_time || idea.created_at);
+        const multiBadge =
+          (idea._clusterCount || 1) > 1
+            ? `<span class="idea-badge-trending">${idea._clusterCount} sources</span>`
+            : "";
+        return `
+          <div class="ideas-top-pick-card" data-id="${idea.id}">
+            <div class="ideas-top-pick-meta">
+              <span class="ideas-top-pick-rank">0${idx + 1}</span>
+              <span class="ideas-top-pick-sec">${escapeHtml(idea.section || "News")}</span>
+              ${multiBadge}
+            </div>
+            <h4 class="ideas-top-pick-title">${escapeHtml(idea.title)}</h4>
+            <div class="ideas-top-pick-foot">
+              <span class="ideas-top-pick-src">${escapeHtml(idea.outlet || "Verified")} · ${escapeHtml(dateStr)}</span>
+              <div class="ideas-top-pick-actions" onclick="event.stopPropagation();">
+                <button type="button" class="btn-top-pick-reel" data-id="${idea.id}" title="Send to Reels Studio" aria-label="Make Reel">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+                </button>
+                <button type="button" class="btn-top-pick-write" data-id="${idea.id}">Write</button>
+              </div>
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    container.querySelectorAll(".ideas-top-pick-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const id = parseInt(card.dataset.id, 10);
+        const found = candidates.find((i) => i.id === id);
+        if (found) openStoryDetailsModal(found);
+      });
+    });
+    container.querySelectorAll(".btn-top-pick-write").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = parseInt(btn.dataset.id, 10);
+        const found = candidates.find((i) => i.id === id);
+        if (found) openCreateArticleFromIdea(found);
+      });
+    });
+    container.querySelectorAll(".btn-top-pick-reel").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = parseInt(btn.dataset.id, 10);
+        const found = candidates.find((i) => i.id === id);
+        if (found) openReelFromIdea(found);
+      });
+    });
+  }
+
   function renderIdeasCards() {
     const grid = $("ideas-cards-grid");
     if (!grid) return;
@@ -2831,6 +3043,24 @@
       });
     }
 
+    // 2b. Optional Hide Covered filter
+    if (hideCoveredIdeas) {
+      list = list.filter((i) => !i.is_covered);
+    }
+
+    // 2c. Smart duplicate clustering (merges same-story duplicates into 1 card with source count)
+    const rawCount = list.length;
+    const clusteredBase = activeIdeaStatus === "dismissed" ? list : clusterDuplicateIdeas(list);
+    const mergedAway = Math.max(0, rawCount - clusteredBase.length);
+
+    // Update live counts on Section Pills before section filter
+    updateIdeaSectionCounts(clusteredBase);
+
+    // Render Editor's Top 3 Picks strip
+    renderTopPicks(clusteredBase);
+
+    list = clusteredBase;
+
     // 3. Filter by Website Section
     if (activeIdeaSection !== "all") {
       list = list.filter((i) => (i.section || "").toLowerCase() === activeIdeaSection.toLowerCase());
@@ -2854,7 +3084,6 @@
     if (activeIdeaSort === "latest") {
       list.sort((a, b) => (b.id || 0) - (a.id || 0));
     } else {
-      // Most Relevant: Today's stories first, then yesterday, then older; within each day group, priority_rank 1 -> 2 -> 3, then newer id
       const todayStr = new Date().toISOString().slice(0, 10);
       list.sort((a, b) => {
         const aDate = (a.target_date_hki || "").slice(0, 10);
@@ -2862,6 +3091,9 @@
         const aIsToday = aDate >= todayStr ? 1 : 0;
         const bIsToday = bDate >= todayStr ? 1 : 0;
         if (aIsToday !== bIsToday) return bIsToday - aIsToday;
+
+        const clusterDiff = (b._clusterCount || 1) - (a._clusterCount || 1);
+        if (clusterDiff !== 0) return clusterDiff;
 
         const pDiff = (a.priority_rank || 2) - (b.priority_rank || 2);
         if (pDiff !== 0) return pDiff;
@@ -2872,21 +3104,22 @@
     // Update Summary Count Line
     const summaryCount = $("ideas-summary-count");
     if (summaryCount) {
-      const label = activeIdeaStatus === "saved" ? "saved stories" : activeIdeaStatus === "dismissed" ? "dismissed stories" : "article suggestions";
-      summaryCount.textContent = `Showing ${Math.min(ideasVisibleCount, list.length)} of ${list.length} ${label}`;
+      const label = activeIdeaStatus === "saved" ? "saved stories" : activeIdeaStatus === "dismissed" ? "dismissed stories" : "unique stories";
+      const mergedNote = mergedAway > 0 ? ` · ${mergedAway} duplicate${mergedAway === 1 ? "" : "s"} grouped` : "";
+      summaryCount.textContent = `Showing ${Math.min(ideasVisibleCount, list.length)} of ${list.length} ${label}${mergedNote}`;
     }
 
     // Empty state
     if (list.length === 0) {
       grid.innerHTML = `
-        <div style="grid-column:1/-1;text-align:center;padding:44px 16px;background:#0B0F16;border:1px dashed #303B4D;border-radius:12px;">
+        <div style="grid-column:1/-1;text-align:center;padding:44px 16px;background:#0B0F16;border:1px dashed rgba(255,255,255,0.12);border-radius:12px;">
           <h3 style="margin:0 0 6px;color:#FFFFFF;font-size:1.05rem;font-weight:700;">No stories found</h3>
           <p style="margin:0 0 16px;color:#B8C4D4;font-size:0.875rem;">
             ${activeIdeaSearch ? 'No suggestions match your search keyword.' : activeIdeaStatus === 'saved' ? 'You have no saved stories yet.' : activeIdeaStatus === 'dismissed' ? 'No dismissed stories in archive.' : 'Try adjusting your section filter or scan for new stories.'}
           </p>
           <div style="display:flex;gap:8px;justify-content:center;">
-            ${activeIdeaSearch || activeIdeaSection !== 'all' || activeIdeaScope !== 'all' ? `
-              <button type="button" class="btn btn-secondary btn-sm btn-reset-idea-filters" style="background:#162235;border:1px solid #303B4D;color:#FFFFFF;">
+            ${activeIdeaSearch || activeIdeaSection !== 'all' || activeIdeaScope !== 'all' || hideCoveredIdeas ? `
+              <button type="button" class="btn btn-secondary btn-sm btn-reset-idea-filters" style="background:#162235;border:1px solid rgba(255,255,255,0.14);color:#FFFFFF;">
                 Reset Filters
               </button>` : ''}
             <button type="button" class="btn btn-primary btn-sm btn-trigger-scan-inline" style="background:#003580;color:#fff;border:none;">
@@ -2908,16 +3141,21 @@
       const isIntl = idea.priority_rank === 3 || (idea.region || "").toLowerCase() === "international" || (idea.category || "").toLowerCase() === "international";
       const isBreaking = idea.priority_rank === 1 && Boolean(idea.is_breaking);
 
-      // Clean, non-repetitive relevance badge only when supported by evaluation
+      // Calm dark-glass Nordic priority & trending badges
       let relevanceBadge = "";
       if (isBreaking) {
-        relevanceBadge = `<span class="badge" style="font-size:0.7rem;background:#fee2e2;color:#991b1b;font-weight:700;padding:2px 6px;border-radius:4px;">Breaking Alert</span>`;
+        relevanceBadge = `<span class="idea-badge-breaking">Breaking</span>`;
+      } else if ((idea._clusterCount || 1) > 1) {
+        relevanceBadge = `<span class="idea-badge-trending">${idea._clusterCount} sources</span>`;
       } else if (idea.priority_rank === 1) {
-        relevanceBadge = `<span class="badge" style="font-size:0.7rem;background:#eff6ff;color:#1e40af;font-weight:600;padding:2px 6px;border-radius:4px;">High Priority</span>`;
+        relevanceBadge = `<span class="idea-badge-priority">Priority</span>`;
       }
 
       const dateStr = formatRelativeTime(idea.published_time || idea.created_at);
       const isSaved = idea.status === "saved";
+      const sourceLabel = (idea._clusterCount || 1) > 1
+        ? idea._clusterSources.map((s) => s.outlet).slice(0, 2).join(", ") + (idea._clusterCount > 2 ? ` +${idea._clusterCount - 2}` : "")
+        : (idea.outlet || "Verified Source");
 
       return `
         <div class="idea-card-clean" data-id="${idea.id}">
@@ -2925,10 +3163,10 @@
             <!-- Meta Bar: Section & Category, Region, Relevance -->
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span class="badge" style="font-size:0.72rem;background:#003580;color:#fff;font-weight:600;padding:2px 8px;border-radius:4px;">
-                  ${escapeHtml(idea.section || 'News')} • ${escapeHtml(idea.category || 'Finland')}
+                <span class="badge" style="font-size:0.71rem;background:rgba(2,156,216,0.14);color:#7DD3FC;border:1px solid rgba(2,156,216,0.28);font-weight:600;padding:2px 8px;border-radius:6px;">
+                  ${escapeHtml(idea.section || 'News')}
                 </span>
-                <span class="badge" style="font-size:0.72rem;background:#0B0F16;color:#B8C4D4;border:1px solid #303B4D;font-weight:500;padding:2px 6px;border-radius:4px;">
+                <span class="badge" style="font-size:0.71rem;background:rgba(255,255,255,0.04);color:#94A3B8;border:1px solid rgba(255,255,255,0.08);font-weight:500;padding:2px 7px;border-radius:6px;">
                   ${escapeHtml(idea.region || (isIntl ? 'International' : 'Finland'))}
                 </span>
               </div>
@@ -2946,20 +3184,26 @@
             </p>
 
             <!-- Source & Timing -->
-            <div style="font-size:0.74rem;color:#B8C4D4;display:flex;align-items:center;gap:6px;margin-bottom:12px;">
-              <span style="font-weight:600;color:#FFFFFF;">${escapeHtml(idea.outlet || 'Verified Source')}</span>
+            <div style="font-size:0.74rem;color:#94A3B8;display:flex;align-items:center;gap:6px;margin-bottom:12px;">
+              <span style="font-weight:600;color:#E2E8F0;">${escapeHtml(sourceLabel)}</span>
               <span>·</span>
               <span>${escapeHtml(dateStr)}</span>
-              ${idea.is_covered ? `<span class="badge" style="background:rgba(245,158,11,0.2);color:#FBBF24;border:1px solid rgba(245,158,11,0.4);font-size:0.68rem;padding:1px 5px;margin-left:auto;">Covered in Studio</span>` : ''}
+              ${idea.is_covered ? `<span class="badge" style="background:rgba(245,158,11,0.14);color:#FCD34D;border:1px solid rgba(245,158,11,0.3);font-size:0.68rem;padding:1px 6px;border-radius:6px;margin-left:auto;">Covered</span>` : ''}
             </div>
           </div>
 
           <!-- Actions Bar -->
           <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);gap:6px;" onclick="event.stopPropagation();">
-            <button type="button" class="btn btn-primary btn-sm btn-write-article-from-idea" data-id="${idea.id}" style="font-size:0.8rem;padding:6px 14px;font-weight:600;background:#003580;color:#fff;border-radius:8px;border:none;display:inline-flex;align-items:center;gap:6px;">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-              <span>Write Article</span>
-            </button>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm btn-write-article-from-idea" data-id="${idea.id}" style="font-size:0.79rem;padding:6px 13px;font-weight:600;background:#003580;color:#fff;border-radius:8px;border:none;display:inline-flex;align-items:center;gap:6px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                <span>Write Article</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm btn-reel-from-idea" data-id="${idea.id}" title="Send story to Reels Studio" aria-label="Make Reel" style="font-size:0.78rem;padding:6px 10px;font-weight:600;color:#94A3B8;border:1px solid rgba(255,255,255,0.09);border-radius:8px;display:inline-flex;align-items:center;gap:5px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+                <span>Reel</span>
+              </button>
+            </div>
             <div style="display:flex;align-items:center;gap:4px;">
               <button type="button" class="btn btn-ghost btn-sm btn-save-idea" data-id="${idea.id}" title="${isSaved ? 'Remove from Saved' : 'Save for later'}" aria-label="${isSaved ? 'Remove from Saved' : 'Save for later'}" style="padding:6px 8px;display:inline-flex;align-items:center;justify-content:center;color:${isSaved ? '#38BDF8' : '#94A3B8'};">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
@@ -2969,7 +3213,7 @@
                   ↩ Recover
                 </button>
               ` : `
-                <button type="button" class="btn btn-ghost btn-sm btn-dismiss-idea" data-id="${idea.id}" title="Dismiss from suggestions" style="padding:6px 8px;font-size:0.85rem;color:#B8C4D4;">
+                <button type="button" class="btn btn-ghost btn-sm btn-dismiss-idea" data-id="${idea.id}" title="Dismiss from suggestions" style="padding:6px 8px;font-size:0.85rem;color:#94A3B8;">
                   ✕
                 </button>
               `}
@@ -2979,11 +3223,11 @@
       `;
     }).join("");
 
-    // Wire Card Click -> Open Story Details Modal
+    // Wire Card Click -> Open Story Details Modal (pass clustered item with _clusterSources)
     grid.querySelectorAll(".idea-card-clean").forEach((card) => {
       card.addEventListener("click", () => {
         const id = parseInt(card.dataset.id, 10);
-        const idea = cachedSuggestions.find((i) => i.id === id);
+        const idea = visibleItems.find((i) => i.id === id) || cachedSuggestions.find((i) => i.id === id);
         if (idea) openStoryDetailsModal(idea);
       });
     });
@@ -2993,8 +3237,18 @@
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         const id = parseInt(b.dataset.id, 10);
-        const idea = cachedSuggestions.find((i) => i.id === id);
+        const idea = visibleItems.find((i) => i.id === id) || cachedSuggestions.find((i) => i.id === id);
         if (idea) openCreateArticleFromIdea(idea);
+      });
+    });
+
+    // Wire "Make Reel" Button
+    grid.querySelectorAll(".btn-reel-from-idea").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = parseInt(b.dataset.id, 10);
+        const idea = visibleItems.find((i) => i.id === id) || cachedSuggestions.find((i) => i.id === id);
+        if (idea) openReelFromIdea(idea);
       });
     });
 
@@ -3074,12 +3328,17 @@
     activeIdeaScope = "all";
     activeIdeaSection = "all";
     activeIdeaSearch = "";
+    hideCoveredIdeas = false;
     ideasVisibleCount = 12;
     const searchInput = $("ideas-search-input");
     if (searchInput) searchInput.value = "";
-    const secSelect = $("ideas-section-select");
-    if (secSelect) secSelect.value = "all";
     document.querySelectorAll(".filter-idea-scope").forEach((b) => b.classList.toggle("active", b.dataset.scope === "all"));
+    document.querySelectorAll("#ideas-section-pills .ideas-sec-pill").forEach((b) => b.classList.toggle("active", b.dataset.section === "all"));
+    const hcBtn = $("ideas-hide-covered-btn");
+    if (hcBtn) {
+      hcBtn.classList.remove("active");
+      hcBtn.setAttribute("aria-pressed", "false");
+    }
     renderIdeasCards();
   }
 
@@ -3150,20 +3409,56 @@
       }
     }
 
+    const sourcesWrap = $("modal-story-sources-wrap");
+    const sourcesList = $("modal-story-sources-list");
+    if (sourcesWrap && sourcesList) {
+      const extras = (idea._clusterSources || []).slice(1);
+      if (extras.length > 0) {
+        sourcesWrap.style.display = "block";
+        sourcesList.innerHTML = extras
+          .map((s) =>
+            s.url
+              ? `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="idea-badge-trending" style="text-decoration:none;">${escapeHtml(s.outlet)} ↗</a>`
+              : `<span class="idea-badge-trending">${escapeHtml(s.outlet)}</span>`
+          )
+          .join("");
+      } else {
+        sourcesWrap.style.display = "none";
+        sourcesList.innerHTML = "";
+      }
+    }
+
     const saveText = $("btn-modal-story-save-text");
     const saveIcon = $("btn-modal-story-save-icon");
     if (saveText) saveText.textContent = idea.status === "saved" ? "Unsave Story" : "Save Story";
-    if (saveIcon) saveIcon.textContent = idea.status === "saved" ? "🔖" : "🏷️";
+    if (saveIcon) {
+      const saved = idea.status === "saved";
+      saveIcon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="${saved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`;
+    }
 
     modal.classList.remove("hidden");
   }
 
   async function triggerScanNow() {
     const btn = $("btn-scan-now");
+    const grid = $("ideas-cards-grid");
     const origHtml = btn ? btn.innerHTML : "";
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">⏳ <span>Scanning for stories…</span></span>`;
+      btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:8px;"><svg class="ilf-spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg><span>Scanning stories…</span></span>`;
+    }
+    if (grid) {
+      grid.innerHTML = Array.from({ length: 4 })
+        .map(
+          () => `<div class="ideas-skeleton-card">
+            <div class="ilf-skeleton" style="height:18px;width:42%;margin-bottom:12px;"></div>
+            <div class="ilf-skeleton" style="height:20px;width:92%;margin-bottom:8px;"></div>
+            <div class="ilf-skeleton" style="height:20px;width:74%;margin-bottom:14px;"></div>
+            <div class="ilf-skeleton" style="height:14px;width:85%;margin-bottom:18px;"></div>
+            <div class="ilf-skeleton" style="height:30px;width:36%;"></div>
+          </div>`
+        )
+        .join("");
     }
     try {
       const res = await api("/api/research/scan_now", { method: "POST", body: "{}" });
@@ -3174,6 +3469,7 @@
       showToast("Scan complete: New stories checked & synced.", "success");
     } catch (err) {
       console.warn("Scan failed:", err);
+      renderIdeasCards();
       showToast("Scan failed: " + err.message, "error");
     } finally {
       if (btn) {
@@ -9076,12 +9372,29 @@ ${content}`;
       });
     });
 
-    // Website Section dropdown
-    $("ideas-section-select")?.addEventListener("change", (e) => {
-      activeIdeaSection = e.target.value || "all";
+    // Live Website Section Pills
+    document.querySelectorAll("#ideas-section-pills .ideas-sec-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll("#ideas-section-pills .ideas-sec-pill").forEach((x) => x.classList.remove("active"));
+        pill.classList.add("active");
+        activeIdeaSection = pill.dataset.section || "all";
+        ideasVisibleCount = 12;
+        renderIdeasCards();
+      });
+    });
+
+    // Hide Covered toggle
+    $("ideas-hide-covered-btn")?.addEventListener("click", (e) => {
+      hideCoveredIdeas = !hideCoveredIdeas;
+      const btn = e.currentTarget;
+      btn.classList.toggle("active", hideCoveredIdeas);
+      btn.setAttribute("aria-pressed", hideCoveredIdeas ? "true" : "false");
       ideasVisibleCount = 12;
       renderIdeasCards();
     });
+
+    // Clear 7d+ old suggestions
+    $("btn-dismiss-old-ideas")?.addEventListener("click", dismissOldIdeas);
 
     // Status view selector (Active Suggestions, Saved, Dismissed)
     $("ideas-status-select")?.addEventListener("change", (e) => {
@@ -9117,6 +9430,10 @@ ${content}`;
       $("modal-story-details")?.classList.add("hidden");
       if (activeModalStory) openCreateArticleFromIdea(activeModalStory);
     });
+    $("btn-modal-story-reel")?.addEventListener("click", () => {
+      $("modal-story-details")?.classList.add("hidden");
+      if (activeModalStory) openReelFromIdea(activeModalStory);
+    });
     $("btn-modal-story-save")?.addEventListener("click", async () => {
       if (!activeModalStory) return;
       const newStatus = activeModalStory.status === "saved" ? "suggested" : "saved";
@@ -9125,7 +9442,10 @@ ${content}`;
       const saveText = $("btn-modal-story-save-text");
       const saveIcon = $("btn-modal-story-save-icon");
       if (saveText) saveText.textContent = newStatus === "saved" ? "Unsave Story" : "Save Story";
-      if (saveIcon) saveIcon.textContent = newStatus === "saved" ? "🔖" : "🏷️";
+      if (saveIcon) {
+        const saved = newStatus === "saved";
+        saveIcon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="${saved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`;
+      }
       renderIdeasCards();
       try {
         await api("/api/calendar/plan/action", {

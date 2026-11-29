@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=129.0" />
+  <link rel="stylesheet" href="/styles.css?v=130.0" />
   <link rel="stylesheet" href="/reel-studio.css?v=55.0" />
   <link rel="stylesheet" href="/finnish-lab.css?v=126.0" />
   <link rel="icon" type="image/png" href="/assets/ilf-heart.png" />
@@ -413,8 +413,8 @@
               </div>
             </div>
 
-            <!-- 2. Clean 2-Row Filters Toolbar (Row 1: Search + Scope, Row 2: Section | Status | Sort) -->
-            <div class="ideas-filter-bar" style="margin-bottom:18px;">
+            <!-- 2. Clean Apple/Finnair Filters Toolbar -->
+            <div class="ideas-filter-bar" style="margin-bottom:16px;">
               <div class="ideas-filter-row-1">
                 <div class="search-wrap" style="flex:1;min-width:0;position:relative;">
                   <input type="text" id="ideas-search-input" placeholder="Search stories by headline, keyword, or place..." />
@@ -427,17 +427,18 @@
                 </div>
               </div>
 
-              <div class="ideas-filter-row-2">
-                <select id="ideas-section-select" aria-label="Filter by Website Section">
-                  <option value="all">All Sections</option>
-                  <option value="News">News</option>
-                  <option value="Finland Guide">Finland Guide</option>
-                  <option value="Things to Do">Things to Do</option>
-                  <option value="Travel">Travel</option>
-                  <option value="Food & Restaurants">Food &amp; Restaurants</option>
-                  <option value="Events">Events</option>
-                </select>
+              <!-- Live Section Pills with Counts -->
+              <div id="ideas-section-pills" class="ideas-section-pills" role="tablist" aria-label="Filter by Website Section">
+                <button type="button" class="ideas-sec-pill active" data-section="all">All <span class="ideas-sec-count" data-count-for="all"></span></button>
+                <button type="button" class="ideas-sec-pill" data-section="News">News <span class="ideas-sec-count" data-count-for="News"></span></button>
+                <button type="button" class="ideas-sec-pill" data-section="Finland Guide">Finland Guide <span class="ideas-sec-count" data-count-for="Finland Guide"></span></button>
+                <button type="button" class="ideas-sec-pill" data-section="Things to Do">Things to Do <span class="ideas-sec-count" data-count-for="Things to Do"></span></button>
+                <button type="button" class="ideas-sec-pill" data-section="Travel">Travel <span class="ideas-sec-count" data-count-for="Travel"></span></button>
+                <button type="button" class="ideas-sec-pill" data-section="Food & Restaurants">Food &amp; Restaurants <span class="ideas-sec-count" data-count-for="Food & Restaurants"></span></button>
+                <button type="button" class="ideas-sec-pill" data-section="Events">Events <span class="ideas-sec-count" data-count-for="Events"></span></button>
+              </div>
 
+              <div class="ideas-filter-row-2 ideas-utility-row">
                 <select id="ideas-status-select" aria-label="Filter by Status">
                   <option value="suggested">Active Suggestions</option>
                   <option value="saved">Saved Stories</option>
@@ -448,7 +449,27 @@
                   <option value="latest" selected>Latest First</option>
                   <option value="relevant">Most Relevant</option>
                 </select>
+
+                <div class="ideas-quick-toggles">
+                  <button type="button" id="ideas-hide-covered-btn" class="ideas-toggle-pill" aria-pressed="false" title="Hide stories already written in Studio">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                    <span>Hide Covered</span>
+                  </button>
+                  <button type="button" id="btn-dismiss-old-ideas" class="ideas-toggle-pill" title="Archive active suggestions older than 7 days">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                    <span>Clear 7d+</span>
+                  </button>
+                </div>
               </div>
+            </div>
+
+            <!-- Editor's Top 3 Picks Strip (Populated dynamically on Active Suggestions) -->
+            <div id="ideas-top-picks-wrap" class="ideas-top-picks-wrap hidden">
+              <div class="ideas-top-picks-head">
+                <span class="ideas-top-picks-label">Editor's Top Picks Today</span>
+                <span class="ideas-top-picks-sub">Highest-signal Finland stories ready to cover</span>
+              </div>
+              <div id="ideas-top-picks" class="ideas-top-picks-grid"></div>
             </div>
 
             <!-- Suggestions Summary Line -->
@@ -2924,23 +2945,33 @@
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
             </a>
           </div>
+          <div id="modal-story-sources-wrap" style="grid-column:1/-1;display:none;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:0.74rem;color:#B8C4D4;display:block;margin-bottom:6px;">Also Covered By</span>
+            <div id="modal-story-sources-list" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
         </div>
       </div>
 
       <!-- Modal Footer Actions -->
       <div style="padding:14px 24px;background:#061224;border-top:1px solid rgba(75, 137, 188, 0.28);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <div style="display:flex;gap:8px;">
-          <button type="button" id="btn-modal-story-save" class="btn btn-secondary btn-sm" style="display:inline-flex;align-items:center;gap:6px;background:#082347;border:1px solid rgba(75, 137, 188, 0.28);color:#FFFFFF;">
-            <span id="btn-modal-story-save-icon">🔖</span> <span id="btn-modal-story-save-text">Save Story</span>
+          <button type="button" id="btn-modal-story-save" class="btn btn-secondary btn-sm" style="display:inline-flex;align-items:center;gap:6px;background:#082347;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">
+            <span id="btn-modal-story-save-icon" style="display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg></span>
+            <span id="btn-modal-story-save-text">Save Story</span>
           </button>
-          <button type="button" id="btn-modal-story-dismiss" class="btn btn-ghost btn-sm" style="color:#ef4444;display:inline-flex;align-items:center;gap:4px;">
+          <button type="button" id="btn-modal-story-dismiss" class="btn btn-ghost btn-sm" style="color:#FCA5A5;display:inline-flex;align-items:center;gap:4px;">
             <span>✕ Dismiss</span>
           </button>
         </div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" id="btn-modal-story-close" class="btn btn-secondary btn-sm" style="background:#082347;border:1px solid rgba(75, 137, 188, 0.28);color:#FFFFFF;">Close</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="btn-modal-story-close" class="btn btn-secondary btn-sm" style="background:#082347;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">Close</button>
+          <button type="button" id="btn-modal-story-reel" class="btn btn-secondary btn-sm" style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#7DD3FC;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+            <span>Make Reel</span>
+          </button>
           <button type="button" id="btn-modal-story-write" class="btn btn-primary btn-sm" style="background:#029CD8;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:none;">
-            <span>✍️ Write Article</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+            <span>Write Article</span>
           </button>
         </div>
       </div>
@@ -3134,11 +3165,11 @@
 
   <script src="/reel-player.js?v=55.0"></script>
   <script src="/reel-studio.js?v=55.0"></script>
-  <script src="/app.js?v=129.0"></script>
+  <script src="/app.js?v=130.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=128.0"></script>
-  <script src="/finnish-lab.js?v=129.0"></script>
+  <script src="/finnish-lab.js?v=130.0"></script>
   <script src="/finnish-lab-pro.js?v=105.0"></script>
   <script src="/studio-ai-chat.js?v=113.0"></script>
   <script>
