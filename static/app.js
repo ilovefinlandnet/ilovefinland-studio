@@ -2797,21 +2797,31 @@
     return clusters;
   }
 
-  function openReelFromIdea(idea) {
+  async function openReelFromIdea(idea) {
     if (!idea) return;
+    const reelTitle = (idea.title || "Finland Reel").slice(0, 90);
+    if (navigator.clipboard && idea.angle) {
+      navigator.clipboard.writeText(`${idea.title}\n\n${idea.angle}`).catch(() => {});
+    }
     switchView("reel-studio");
-    setTimeout(() => {
-      const titleInput = $("reel-title-input");
-      if (titleInput) {
-        titleInput.value = (idea.title || "Finland Reel").slice(0, 90);
-        titleInput.dispatchEvent(new Event("input", { bubbles: true }));
-        titleInput.dispatchEvent(new Event("change", { bubbles: true }));
+    if (window.ReelStudio && typeof window.ReelStudio.createNewProject === "function") {
+      showToast("Creating Reel project from story…", "info");
+      try {
+        await window.ReelStudio.createNewProject(reelTitle);
+        showToast("Reel Editor opened with story title — brief copied.", "success");
+      } catch (err) {
+        console.warn("Reel creation from idea failed:", err);
       }
-      if (navigator.clipboard && idea.angle) {
-        navigator.clipboard.writeText(`${idea.title}\n\n${idea.angle}`).catch(() => {});
-      }
-      showToast("Story sent to Reels Studio — title loaded & brief copied.", "success");
-    }, 120);
+    } else {
+      setTimeout(() => {
+        const titleInput = $("reel-title-input");
+        if (titleInput) {
+          titleInput.value = reelTitle;
+          titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        showToast("Opened Reels Studio — brief copied.", "info");
+      }, 150);
+    }
   }
 
   async function dismissOldIdeas() {
