@@ -781,6 +781,7 @@
       state.customPodcastEpisodes.unshift(ep);
       state.miniPlayerDismissed = false;
     state.podcastEpisodeId = ep.id;
+    markChapterStudied(ep.id);
       state.podcastItemIdx = 0;
       state.podcastShowScript = true;
       toast(`Created "${ep.title}" (${ep.items.length} items)! Tap Play to walk & listen 🎧`, "success");
@@ -851,6 +852,27 @@
       return (state.flashcards || []).slice(0, 30).map((c) => ({ fi: c.fi, en: c.en }));
     }
     return ep.items || [];
+  }
+
+  function getStudiedChapters() {
+    try {
+      const raw = localStorage.getItem("fl_studied_chapters_v1");
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function markChapterStudied(epId) {
+    if (!epId) return;
+    try {
+      const list = getStudiedChapters();
+      if (!list.includes(epId)) {
+        list.push(epId);
+        localStorage.setItem("fl_studied_chapters_v1", JSON.stringify(list));
+      }
+    } catch (_) {}
   }
 
   function getActivePodcastItems(ep) {
@@ -1009,6 +1031,7 @@
 
     state.miniPlayerDismissed = false;
     state.podcastEpisodeId = ep.id;
+    markChapterStudied(ep.id);
     state.podcastItemIdx = targetIdx;
     state.podcastLoading = true;
     const shortVoice = fiVoice.includes("Selma") ? "Selma (Native FI)" : "Noora (Native FI)";
@@ -3139,14 +3162,17 @@
               : ""
           }
 
-          <!-- Clean Chapter Dropdown (01–17 A1 Curriculum) -->
+          <!-- Clean Chapter Dropdown (01–17 A1 Curriculum with Mastery Checkmarks) -->
           <div style="margin-bottom:8px;">
             <select id="fl-walk-chapter-select" class="fl3-select" aria-label="Select A1 Finnish Book Chapter">
-              ${allEps
-                .map(
-                  (e) => `<option value="${esc(e.id)}" ${e.id === ep.id ? "selected" : ""}>${esc(e.title)} (${getPodcastItems(e).length})</option>`
-                )
-                .join("")}
+              ${(() => {
+                const studied = new Set(getStudiedChapters());
+                return allEps
+                  .map(
+                    (e) => `<option value="${esc(e.id)}" ${e.id === ep.id ? "selected" : ""}>${studied.has(e.id) ? "✓ " : ""}${esc(e.title)} (${getPodcastItems(e).length})</option>`
+                  )
+                  .join("");
+              })()}
             </select>
           </div>
 
@@ -3447,11 +3473,12 @@
 
     return `
       <div class="fl3-stack-notebook">
-        <!-- TOP CARD: QUICK A1 PRACTICE QUIZ (PRACTICE FIRST!) -->
+        <!-- TOP CARD: QUICK A1 PRACTICE QUIZ (APPLE MINIMUM POLISH) -->
         <section class="fl3-card accent" aria-label="Quick A1 Practice Quiz">
           <div class="fl3-card-head">
             <h2 class="fl3-card-title">
-              <span>🎯</span><span>Quick A1 Practice Quiz</span>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+              <span>Quick A1 Quiz</span>
             </h2>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="fl3-badge">${esc(q.topic)}</span>
@@ -3462,29 +3489,29 @@
           <!-- Quiz Source Pills + Answer Mode Toggle -->
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="fl3-btn ${quizSrc === "mixed" ? "active" : ""}" data-fl-quiz-source="mixed" style="padding:7px 12px;">🎯 Mixed (Podcast + A1)</button>
-              <button type="button" class="fl3-btn ${quizSrc === "podcast" ? "active" : ""}" data-fl-quiz-source="podcast" style="padding:7px 12px;">🎧 Current Podcast</button>
-              <button type="button" class="fl3-btn ${quizSrc === "grammar" ? "active" : ""}" data-fl-quiz-source="grammar" style="padding:7px 12px;">🏫 All A1 Grammar</button>
+              <button type="button" class="fl3-btn ${quizSrc === "mixed" ? "active" : ""}" data-fl-quiz-source="mixed" style="padding:7px 12px;">Mixed</button>
+              <button type="button" class="fl3-btn ${quizSrc === "podcast" ? "active" : ""}" data-fl-quiz-source="podcast" style="padding:7px 12px;">Current Chapter</button>
+              <button type="button" class="fl3-btn ${quizSrc === "grammar" ? "active" : ""}" data-fl-quiz-source="grammar" style="padding:7px 12px;">A1 Grammar</button>
             </div>
             <div style="display:flex;gap:6px;">
-              <button type="button" class="fl3-btn ${quizMode === "mc" ? "active" : ""}" data-fl-quiz-mode="mc" style="padding:7px 11px;">Multiple Choice</button>
-              <button type="button" class="fl3-btn ${quizMode === "type" ? "active" : ""}" data-fl-quiz-mode="type" style="padding:7px 11px;">⌨️ Type Answer</button>
+              <button type="button" class="fl3-btn ${quizMode === "mc" ? "active" : ""}" data-fl-quiz-mode="mc" style="padding:7px 11px;">Choices</button>
+              <button type="button" class="fl3-btn ${quizMode === "type" ? "active" : ""}" data-fl-quiz-mode="type" style="padding:7px 11px;">Type</button>
             </div>
           </div>
 
-          <div style="background:#0A192F;border:1px solid #1E3A5F;border-radius:10px;padding:16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div style="background:rgba(10,25,47,0.85);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <div>
-              <div style="font-size:1.22rem;font-weight:800;color:#FFFFFF;margin-bottom:4px;">🇫🇮 ${esc(q.promptFi)}</div>
-              <div style="font-size:0.88rem;color:#94A3B8;">🇬🇧 ${esc(q.promptEn)}</div>
+              <div style="font-size:1.22rem;font-weight:700;color:#FFFFFF;margin-bottom:4px;">${esc(q.promptFi)}</div>
+              <div style="font-size:0.88rem;color:#94A3B8;">${esc(q.promptEn)}</div>
             </div>
-            <button type="button" class="fl3-speaker-btn" data-fl-speak-slow="${esc(q.fullFi)}">🔊 0.75×</button>
+            <button type="button" class="fl3-speaker-btn" data-fl-speak-slow="${esc(q.fullFi)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg> 0.75×</button>
           </div>
 
           ${
             quizMode === "type"
               ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">
                   <input type="text" id="fl-quiz-type-input" class="fl3-input-sm" style="flex:1;min-width:200px;padding:11px 14px;font-size:0.95rem;" placeholder="Type your answer and press Enter..." autocomplete="off" />
-                  <button type="button" class="fl3-btn primary" id="fl-quiz-type-submit" style="padding:10px 18px;">Check Answer ✓</button>
+                  <button type="button" class="fl3-btn primary" id="fl-quiz-type-submit" style="padding:10px 18px;">Check</button>
                 </div>`
               : `<div style="display:flex;flex-direction:column;gap:8px;">
                   ${q.opts
@@ -3497,13 +3524,13 @@
 
           ${
             state.streetFeedback
-              ? `<div style="margin-top:14px;padding:14px;border-radius:10px;background:#0A192F;border:1px solid ${state.streetFeedback.ok ? "rgba(52,211,153,0.5)" : "rgba(56,189,248,0.45)"};">
+              ? `<div style="margin-top:14px;padding:14px;border-radius:14px;background:rgba(10,25,47,0.88);border:1px solid ${state.streetFeedback.ok ? "rgba(52,211,153,0.45)" : "rgba(56,189,248,0.4)"};">
                    ${state.streetFeedback.roast ? `<div style="color:#E0F2FE;font-size:0.82rem;margin-bottom:6px;">${esc(state.streetFeedback.roast)}</div>` : ""}
-                   <div style="font-weight:800;color:${state.streetFeedback.ok ? "#6EE7B7" : "#FCA5A5"};font-size:0.94rem;">
-                     ${state.streetFeedback.ok ? "✅ Oikein! Great job!" : `💡 Correct answer: ${esc(q.answer)}`}
+                   <div style="font-weight:700;color:${state.streetFeedback.ok ? "#6EE7B7" : "#FCA5A5"};font-size:0.94rem;">
+                     ${state.streetFeedback.ok ? "Correct — well done" : `Correct answer: ${esc(q.answer)}`}
                    </div>
-                   <div style="color:#FFFFFF;font-weight:700;margin-top:6px;">🇫🇮 ${esc(q.fullFi)}</div>
-                   <div style="color:#38BDF8;font-size:0.86rem;margin-top:2px;">🇬🇧 ${esc(q.fullEn)}</div>
+                   <div style="color:#FFFFFF;font-weight:700;margin-top:6px;">${esc(q.fullFi)}</div>
+                   <div style="color:#38BDF8;font-size:0.86rem;margin-top:2px;">${esc(q.fullEn)}</div>
                    <div style="color:#CBD5E1;font-size:0.8rem;margin-top:5px;">${esc(q.tip)}</div>
                    <button type="button" class="fl3-btn primary" id="fl-street-next" style="margin-top:12px;width:100%;">Next Question →</button>
                  </div>`
@@ -3511,16 +3538,17 @@
           }
         </section>
 
-        <!-- BOTTOM CARD: GOODNOTES MASTER TABLES -->
-        <section class="fl3-card" aria-label="Goodnotes Master Tables">
+        <!-- BOTTOM CARD: REFERENCE TABLES & SAVED WORDS -->
+        <section class="fl3-card" aria-label="A1 Reference Tables">
           <div class="fl3-card-head">
             <h2 class="fl3-card-title">
-              <span>📓</span><span>Goodnotes Master Tables</span>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+              <span>Reference Tables</span>
             </h2>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="fl3-btn ${state.showSpokenTable ? "active" : ""}" id="fl-nb-spoken-toggle" title="Show everyday spoken Finnish (puhekieli)">🗣️ Spoken: ${state.showSpokenTable ? "ON" : "OFF"}</button>
-              <button type="button" class="fl3-btn" id="fl-nb-export-md">📄 Export .md</button>
-              <button type="button" class="fl3-btn primary" id="fl-nb-export-pdf">🖨️ Goodnotes (PDF)</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="fl3-btn ${state.showSpokenTable ? "active" : ""}" id="fl-nb-spoken-toggle" title="Show everyday spoken Finnish (puhekieli)">Spoken: ${state.showSpokenTable ? "ON" : "OFF"}</button>
+              <button type="button" class="fl3-btn" id="fl-nb-export-md">Export .md</button>
+              <button type="button" class="fl3-btn primary" id="fl-nb-export-pdf">PDF</button>
             </div>
           </div>
 
@@ -3532,10 +3560,10 @@
 
           ${
             tblId === "everyday"
-              ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;background:#0A192F;border:1px solid #1E3A5F;border-radius:10px;">
+              ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;background:rgba(10,25,47,0.85);border:1px solid rgba(255,255,255,0.08);border-radius:12px;">
                   <input type="text" id="fl-nb-add-fi" class="fl3-input-sm" style="flex:1;min-width:140px;" placeholder="Add Finnish word (e.g. omena)..." />
                   <input type="text" id="fl-nb-add-en" class="fl3-input-sm" style="flex:1;min-width:140px;" placeholder="English meaning (e.g. apple)..." />
-                  <button type="button" class="fl3-btn primary" id="fl-nb-add-btn" style="padding:8px 14px;">+ Add Word</button>
+                  <button type="button" class="fl3-btn primary" id="fl-nb-add-btn" style="padding:8px 14px;">+ Add</button>
                 </div>`
               : ""
           }
@@ -3557,10 +3585,10 @@
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                         <div>
                           <strong style="color:#FFFFFF;font-size:0.94rem;">${esc(r.fi)}</strong>
-                          ${state.showSpokenTable && r.spoken ? `<div style="font-size:0.75rem;color:#38BDF8;margin-top:2px;font-weight:600;">🗣️ spoken: ${esc(r.spoken)}</div>` : ""}
+                          ${state.showSpokenTable && r.spoken ? `<div style="font-size:0.75rem;color:#38BDF8;margin-top:2px;font-weight:600;">spoken: ${esc(r.spoken)}</div>` : ""}
                           ${r.note ? `<div style="font-size:0.74rem;color:#94A3B8;margin-top:2px;">${esc(r.note)}</div>` : ""}
                         </div>
-                        <button type="button" class="fl3-speaker-btn" data-fl-speak-slow="${esc(r.fi)}" title="Listen slowly (0.75×)">🔊 0.75×</button>
+                        <button type="button" class="fl3-speaker-btn" data-fl-speak-slow="${esc(r.fi)}" title="Listen slowly (0.75×)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg> 0.75×</button>
                       </div>
                     </td>
                     <td style="color:#38BDF8;font-weight:600;">${esc(r.en)}</td>

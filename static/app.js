@@ -2955,13 +2955,14 @@
           </div>
 
           <!-- Actions Bar -->
-          <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid #303B4D;gap:6px;" onclick="event.stopPropagation();">
-            <button type="button" class="btn btn-primary btn-sm btn-write-article-from-idea" data-id="${idea.id}" style="font-size:0.8rem;padding:6px 14px;font-weight:600;background:#003580;color:#fff;border-radius:6px;border:none;display:inline-flex;align-items:center;gap:5px;">
-              <span>✍️ Write Article</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);gap:6px;" onclick="event.stopPropagation();">
+            <button type="button" class="btn btn-primary btn-sm btn-write-article-from-idea" data-id="${idea.id}" style="font-size:0.8rem;padding:6px 14px;font-weight:600;background:#003580;color:#fff;border-radius:8px;border:none;display:inline-flex;align-items:center;gap:6px;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+              <span>Write Article</span>
             </button>
             <div style="display:flex;align-items:center;gap:4px;">
-              <button type="button" class="btn btn-ghost btn-sm btn-save-idea" data-id="${idea.id}" title="${isSaved ? 'Remove from Saved' : 'Save for later'}" style="padding:6px 8px;font-size:0.95rem;color:${isSaved ? '#168BFF' : '#B8C4D4'};">
-                ${isSaved ? '🔖' : '🏷️'}
+              <button type="button" class="btn btn-ghost btn-sm btn-save-idea" data-id="${idea.id}" title="${isSaved ? 'Remove from Saved' : 'Save for later'}" aria-label="${isSaved ? 'Remove from Saved' : 'Save for later'}" style="padding:6px 8px;display:inline-flex;align-items:center;justify-content:center;color:${isSaved ? '#38BDF8' : '#94A3B8'};">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
               </button>
               ${activeIdeaStatus === 'dismissed' ? `
                 <button type="button" class="btn btn-ghost btn-sm btn-recover-idea" data-id="${idea.id}" title="Recover to active suggestions" style="padding:6px 8px;font-size:0.78rem;color:#10B981;font-weight:600;">
@@ -4128,8 +4129,8 @@
             <div class="article-card-thumb">
               ${
                 hasThumb
-                  ? `<img src="${thumbUrl}" alt="" loading="lazy" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=\\'article-card-no-img\\'><span>📰</span><small>No Image</small></div>';">`
-                  : `<div class="article-card-no-img"><span>📰</span><small>No Image</small></div>`
+                  ? `<img src="${thumbUrl}" alt="" loading="lazy" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=\\'article-card-no-img ilf-nordic-fallback\\'><img src=\\'/assets/ilf-heart.png\\' alt=\\'\\' class=\\'ilf-fallback-heart\\'><small>ILoveFinland</small></div>';">`
+                  : `<div class="article-card-no-img ilf-nordic-fallback"><img src="/assets/ilf-heart.png" alt="" class="ilf-fallback-heart"><small>ILoveFinland</small></div>`
               }
               <span class="card-format-pill">📝 Story</span>
             </div>
