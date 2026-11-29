@@ -984,28 +984,25 @@ def fetch_live_finnish_news(max_items: int = 120, timeout: float = 2.5) -> List[
     return items[:max_items]
 
 
-def fetch_live_finnish_events(max_items: int = 24, timeout: float = 3.0) -> List[Dict[str, Any]]:
-    """Fetch real upcoming public events from official free ($0) Finnish Linked Events APIs (Helsinki, Tampere, Turku)."""
+def fetch_live_finnish_events(max_items: int = 24, timeout: float = 4.5) -> List[Dict[str, Any]]:
+    """Fetch real upcoming public events from the official free ($0) Helsinki Capital Region Linked Events API (Helsinki, Espoo, Vantaa)."""
     from concurrent.futures import ThreadPoolExecutor
+    from datetime import timedelta
+
+    end_iso = (datetime.now(timezone.utc) + timedelta(days=35)).strftime("%Y-%m-%d")
 
     api_targets = [
         (
-            "https://api.hel.fi/linkedevents/v1/event/?start=now&end=today%2B30d&sort=start_time&include=location&page_size=25&event_status=EventScheduled",
+            f"https://api.hel.fi/linkedevents/v1/event/?start=now&end={end_iso}&language=en&sort=-last_modified_time&include=location&page_size=20",
             "City of Helsinki Events",
             "Helsinki",
             "https://tapahtumat.hel.fi/en/events/",
         ),
         (
-            "https://api.tampere.fi/linkedevents/v1/event/?start=now&end=today%2B30d&sort=start_time&include=location&page_size=12&event_status=EventScheduled",
-            "City of Tampere Events",
-            "Tampere",
-            "https://tapahtumat.tampere.fi/en/events/",
-        ),
-        (
-            "https://linkedevents.turku.fi/v1/event/?start=now&end=today%2B30d&sort=start_time&include=location&page_size=12&event_status=EventScheduled",
-            "City of Turku Events",
-            "Turku",
-            "https://kalenteri.turku.fi/en/events/",
+            f"https://api.hel.fi/linkedevents/v1/event/?start=now&end={end_iso}&language=en&sort=start_time&include=location&page_size=20",
+            "City of Helsinki Events",
+            "Helsinki",
+            "https://tapahtumat.hel.fi/en/events/",
         ),
     ]
 
@@ -1035,6 +1032,8 @@ def fetch_live_finnish_events(max_items: int = 24, timeout: float = 3.0) -> List
             seen_names = set()
             for ev in data:
                 if not isinstance(ev, dict):
+                    continue
+                if ev.get("event_status") == "EventCancelled":
                     continue
                 name_obj = ev.get("name") or {}
                 title_en = (name_obj.get("en") or "").strip()
