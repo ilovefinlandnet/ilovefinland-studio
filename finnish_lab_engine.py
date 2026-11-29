@@ -2465,7 +2465,7 @@ def handle_walk_listen_audio(payload: Dict[str, Any]) -> Tuple[Dict[str, Any], i
         {"fi": str(it.get("fi") or "").strip(), "en": str(it.get("en") or "").strip()}
         for it in raw_items
         if str(it.get("fi") or "").strip() and str(it.get("en") or "").strip()
-    ][:45]
+    ][:65]
     if not items:
         return {"ok": False, "error": "EMPTY_ITEMS", "message": "No Walk & Listen items provided."}, 400
 
