@@ -31,12 +31,29 @@
     zap: `<svg class="fl-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`,
   };
 
+  function loadMistakeBank() {
+    try {
+      const raw = localStorage.getItem("fl_mistake_bank_v1");
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveMistakeBank(list) {
+    try {
+      localStorage.setItem("fl_mistake_bank_v1", JSON.stringify((list || []).slice(0, 60)));
+    } catch (e) {}
+  }
+
   const state = {
     activeTab: "chat", // "chat" | "walk" | "notebook"
-    notebookTableId: "olla", // "olla" | "onko" | "days" | "numbers" | "everyday"
+    notebookLevel: "A1", // "A1" | "A2"
+    notebookTableId: "olla",
     showSpokenTable: false,
-    quizSource: "mixed", // "mixed" | "podcast" | "grammar"
-    quizInputMode: "choice", // "choice" | "type"
+    quizSource: "mixed", // "mixed" | "podcast" | "a1" | "a2" | "mistakes"
+    quizInputMode: "mc", // "mc" | "type"
     podcastTotalDur: 0,
     podcastCurSec: 0,
     mode: "chat", // legacy alias synced with activeTab
@@ -3259,69 +3276,185 @@
     `;
   }
 
-  /* ---------- TAB 3: NOTEBOOK & DRILLS (QUICK A1 PRACTICE QUIZ FIRST + GOODNOTES MASTER TABLES) ---------- */
+  /* ---------- TAB 3: NOTEBOOK & DRILLS (A1 + A2 POWER GRAMMAR TABLES + MASTERY CHECKS) ---------- */
   const NOTEBOOK_MASTER_TABLES = {
+    /* ===== A1 BASIC STRUCTURES (24 TOPICS) ===== */
     olla: {
-      title: "Olla & Pronouns",
+      level: "A1",
+      title: "Pronouns & Olla",
       rows: [
-        { fi: "Minä olen", spoken: "mä oon", note: "1st person singular", en: "I am" },
-        { fi: "Sinä olet", spoken: "sä oot", note: "2nd person singular", en: "You are" },
-        { fi: "Hän on", spoken: "se on", note: "3rd person singular", en: "He / She is" },
-        { fi: "Me olemme", spoken: "me ollaan", note: "1st person plural", en: "We are" },
-        { fi: "Te olette", spoken: "te ootte", note: "2nd person plural", en: "You (plural) are" },
-        { fi: "He ovat", spoken: "ne on", note: "3rd person plural", en: "They are" },
-        { fi: "Minä en ole", spoken: "mä en oo", note: "negative stem: ole", en: "I am not" },
-        { fi: "Minä olen opiskelija.", spoken: "Mä oon opiskelija.", note: "school A1", en: "I am a student." },
+        { fi: "Minä olen / en ole", spoken: "mä oon / mä en oo", note: "1st sg · negative stem: ole", en: "I am / I am not" },
+        { fi: "Sinä olet / et ole", spoken: "sä oot / sä et oo", note: "2nd sg", en: "You are / are not" },
+        { fi: "Hän on / ei ole", spoken: "se on / se ei oo", note: "3rd sg · gender-neutral", en: "He/She is / is not" },
+        { fi: "Me olemme / emme ole", spoken: "me ollaan / me ei olla", note: "1st pl", en: "We are / are not" },
+        { fi: "Te olette / ette ole", spoken: "te ootte / te ette oo", note: "2nd pl / polite", en: "You (pl) are / are not" },
+        { fi: "He ovat / eivät ole", spoken: "ne on / ne ei oo", note: "3rd pl", en: "They are / are not" },
+        { fi: "Minä olen opiskelija.", spoken: "Mä oon opiskelija.", note: "standard A1", en: "I am a student." },
+        { fi: "Hän ei ole kotona.", spoken: "Se ei oo kotona.", note: "koti → kotona", en: "He/she is not at home." },
+      ],
+    },
+    harmony_kpt: {
+      level: "A1",
+      title: "Harmony & KPT",
+      rows: [
+        { fi: "talo → talossa · koulu → koulusta", spoken: "talos · koulust", note: "back vowels (a, o, u) → back ending", en: "in the house · from school" },
+        { fi: "kylä → kylässä · työ → työstä", spoken: "kyläs · työst", note: "front vowels (ä, ö, y) → front ending", en: "in the village · from work" },
+        { fi: "Helsinki → Helsingissä · pieni → pienestä", spoken: "Helsingis · pienest", note: "neutral vowels only (e, i) → front", en: "in Helsinki · from small" },
+        { fi: "tuli / tuuli / tulli · kuka / kukka", spoken: "short vs long sound", note: "length changes meaning!", en: "fire/wind/customs · who/flower" },
+        { fi: "kk:k kukka → kukan · pp:p kauppa → kaupan", spoken: "strong → weak grade", note: "KPT double → single", en: "flower · shop (genitive)" },
+        { fi: "tt:t matto → maton · k:∅ jalka → jalan", spoken: "strong → weak grade", note: "KPT gradation", en: "rug · foot (genitive)" },
+        { fi: "p:v leipä → leivän · t:d katu → kadun", spoken: "strong → weak grade", note: "KPT gradation", en: "bread · street (genitive)" },
+        { fi: "nk:ng pankki → pankin · nt:nn ranta → rannan", spoken: "mp:mm · lt:ll · rt:rr", note: "KPT clusters", en: "bank · beach (genitive)" },
+        { fi: "lukea → luen / lukee · ottaa → otan / ottaa", spoken: "en lue · en ota", note: "Type 1: minä/sinä/me/te weak; hän/he strong", en: "to read · to take" },
+      ],
+    },
+    verb_types: {
+      level: "A1",
+      title: "Verb Types 1–6",
+      rows: [
+        { fi: "Type 1 (-Va/-Vä): puhua → puhun / en puhu", spoken: "mä puhun / en puhu", note: "drop final -a/-ä; watch KPT", en: "to speak (I speak / don't)" },
+        { fi: "Type 2 (-da/-dä): syödä → syön / en syö", spoken: "mä syön / en syö", note: "drop -da/-dä; hän syö (no extra vowel)", en: "to eat" },
+        { fi: "Type 2 special: tehdä → teen · nähdä → näen", spoken: "hän tekee · hän näkee", note: "learn stems separately", en: "to do/make · to see" },
+        { fi: "Type 3 (-lla/-nna/-rra/-sta): tulla → tulen / en tule", spoken: "mä tuun / en tuu", note: "drop -la/-na/-ra/-ta + add -e-", en: "to come" },
+        { fi: "Type 4 (-ata/-ota/-uta): haluta → haluan / en halua", spoken: "mä haluun / en haluu", note: "drop -ta/-tä + add -a/-ä", en: "to want" },
+        { fi: "Type 5 (-ita/-itä): tarvita → tarvitsen / en tarvitse", spoken: "mä tarviin / en tarvii", note: "drop -ta/-tä + add -tse-", en: "to need" },
+        { fi: "Type 6 (-eta/-etä): vanheta → vanhenen / en vanhene", spoken: "hän vanhenee", note: "drop -ta/-tä + add -ne-", en: "to grow old" },
+      ],
+    },
+    cases_local: {
+      level: "A1",
+      title: "Partitive & Local",
+      rows: [
+        { fi: "Juon kahvia. En lue kirjaa. Kaksi kirjaa.", spoken: "Juon kahvii. En lue kirjaa.", note: "Partitive: amount, negative, unfinished, after numbers", en: "I drink coffee. I don't read a book. Two books." },
+        { fi: "Odotan bussia. Rakastan sinua.", spoken: "Ootan bussii. Rakastan sua.", note: "Partitive verbs (rektio)", en: "I wait for the bus. I love you." },
+        { fi: "kaupassa / kaupasta / kauppaan", spoken: "kaupas / kaupast / kauppaan", note: "Inner: -ssa (in), -sta (from), -Vn (into)", en: "in / from / into the shop" },
+        { fi: "pöydällä / pöydältä / pöydälle", spoken: "pöydäl / pöydält / pöydälle", note: "Outer: -lla (on), -lta (off), -lle (onto)", en: "on / from / onto the table" },
+        { fi: "kotona / kotoa / kotiin", spoken: "koton / kotoo / kotiin", note: "Special forms of koti", en: "at home / from home / to home" },
+        { fi: "pöydän alla / alta / alle · kaupan vieressä", spoken: "genitive + location word", note: "Postpositions follow genitive -n", en: "under / from under / to under · next to" },
+        { fi: "Pöydällä on kirja. Pihalla ei ole autoa.", spoken: "Pöydäl on kirja.", note: "Existential: place first; denied → partitive", en: "There is a book on the table. No car in the yard." },
+      ],
+    },
+    modals_imp: {
+      level: "A1",
+      title: "Possession & Modals",
+      rows: [
+        { fi: "Minulla on kaksi lasta. Minulla ei ole autoa.", spoken: "Mulla on kaks lasta. Mulla ei oo autoo.", note: "Adessive + on / ei ole + partitive", en: "I have two children. I don't have a car." },
+        { fi: "Osaan uida. / En osaa uida.", spoken: "Mä osaan uida.", note: "osata = skill / know how to", en: "I know how to swim." },
+        { fi: "Voin tulla. / En voi tulla.", spoken: "Mä voin tulla.", note: "voida = possibility / can", en: "I can come." },
+        { fi: "Saan tulla. / En saa tulla.", spoken: "En saa tulla.", note: "saada = permission; en saa = forbidden!", en: "I may come. / I am not allowed to come." },
+        { fi: "Minun ei tarvitse tulla.", spoken: "Mun ei tarvii tulla.", note: "no obligation (NOT a ban!)", en: "I do not have to come." },
+        { fi: "Tule tänne! / Älä mene!", spoken: "Tuu tänne! / Älä mee!", note: "sinä imperative = minä minus -n", en: "Come here! / Don't go!" },
+        { fi: "Tulkaa sisään! / Älkää menkö! / Mennään!", spoken: "Tulkaa sisään! / Mennään!", note: "te imperative + passive 'let's'", en: "Come in (pl)! / Don't go! / Let's go!" },
       ],
     },
     onko: {
-      title: "Onko Questions",
+      level: "A1",
+      title: "Questions (-ko)",
       rows: [
-        { fi: "Onko sinulla kysymys?", spoken: "Onks sulla kysymys?", note: "Minulla / sinulla on", en: "Do you have a question?" },
-        { fi: "Oletko sinä valmis?", spoken: "Ootko sä valmis?", note: "olet + -ko", en: "Are you ready?" },
-        { fi: "Puhutko sinä suomea?", spoken: "Puhutko sä suomee?", note: "back vowel u → -ko", en: "Do you speak Finnish?" },
-        { fi: "Asutko sinä Porissa?", spoken: "Asutko sä Porissa?", note: "-ssa = in", en: "Do you live in Pori?" },
-        { fi: "Ymmärrätkö sinä?", spoken: "Ymmärrätsä?", note: "front vowel ä → -kö", en: "Do you understand?" },
-        { fi: "Voitko toistaa hitaasti?", spoken: "Voitsä toistaa hitaasti?", note: "polite class question", en: "Can you repeat slowly?" },
-        { fi: "Saisinko yhden kahvin?", spoken: "Saisinko yhen kahvin?", note: "polite request", en: "Could I have one coffee?" },
+        { fi: "Asutko sinä Helsingissä? — Asun. / En asu.", spoken: "Asutko sä Helsingis?", note: "finite verb + -ko/-kö moves first", en: "Do you live in Helsinki? — Yes / No." },
+        { fi: "Puhutko sinä suomea? — Puhun. / En puhu.", spoken: "Puhutsä suomee?", note: "back vowel → -ko", en: "Do you speak Finnish?" },
+        { fi: "Ymmärrätkö sinä? — Ymmärrän.", spoken: "Ymmärrätsä?", note: "front vowel → -kö", en: "Do you understand?" },
+        { fi: "Missä asut? · Mistä tulet? · Mihin menet?", spoken: "Missä sä asut?", note: "no -ko/-kö with question words!", en: "Where do you live / come from / go?" },
+        { fi: "Milloin lähdet? · Miksi opiskelet? · Miten voit?", spoken: "Milloin sä lähet?", note: "when · why · how", en: "When leave? · Why study? · How are you?" },
+        { fi: "Kuka hän on? · Mikä tämä on? · Paljonko tämä maksaa?", spoken: "Kuka se on? · Paljon tää maksaa?", note: "kuka (person) · mikä (thing)", en: "Who is he/she? · What is this? · How much?" },
       ],
     },
     days: {
-      title: "Days, Months & Time",
+      level: "A1",
+      title: "Time & Numbers",
       rows: [
-        { fi: "maanantai • tiistai • keskiviikko", spoken: "ma • ti • ke", note: "maanantaina = on Monday", en: "Monday • Tuesday • Wednesday" },
-        { fi: "torstai • perjantai", spoken: "to • pe", note: "perjantaina = on Friday", en: "Thursday • Friday" },
-        { fi: "lauantai ja sunnuntai", spoken: "viikonloppu", note: "weekend", en: "Saturday and Sunday" },
-        { fi: "tammikuu • helmikuu • maaliskuu", spoken: "tammi–maalis", note: "winter / early spring", en: "January • February • March" },
-        { fi: "huhtikuu • toukokuu • kesäkuu", spoken: "huhti–kesä", note: "spring / early summer", en: "April • May • June" },
-        { fi: "heinäkuu • elokuu • syyskuu", spoken: "heinä–syys", note: "summer / early autumn", en: "July • August • September" },
-        { fi: "lokakuu • marraskuu • joulukuu", spoken: "loka–joulu", note: "autumn / winter", en: "October • November • December" },
-        { fi: "tänään • huomenna • eilen", spoken: "tänää • huomenn • eilen", note: "core time words", en: "today • tomorrow • yesterday" },
-        { fi: "Paljonko kello on? Kello on yhdeksän.", spoken: "Paljon kello on? Yheksän.", note: "telling time", en: "What time is it? It is nine o'clock." },
-      ],
-    },
-    numbers: {
-      title: "Numbers & Colors",
-      rows: [
-        { fi: "nolla, yksi, kaksi, kolme, neljä, viisi", spoken: "yks, kaks, kolme, neljä, viis", note: "0–5", en: "zero, one, two, three, four, five" },
-        { fi: "kuusi, seitsemän, kahdeksan, yhdeksän, kymmenen", spoken: "kuus, seittemän, kaheksan, yheksän", note: "6–10", en: "six, seven, eight, nine, ten" },
-        { fi: "kaksikymmentä • viisikymmentä • sata", spoken: "kakskyt • viiskyt • sata", note: "20 • 50 • 100", en: "twenty • fifty • one hundred" },
-        { fi: "valkoinen • musta • harmaa", spoken: "valkonen • musta • harmaa", note: "basic neutral colors", en: "white • black • gray" },
-        { fi: "sininen • punainen • keltainen • vihreä", spoken: "sininen • punanen • keltanen • vihree", note: "primary colors", en: "blue • red • yellow • green" },
-        { fi: "ruskea • oranssi • vaaleanpunainen", spoken: "ruskee • oranssi • pinkki", note: "everyday colors", en: "brown • orange • pink" },
-        { fi: "Paljonko tämä maksaa? Se maksaa viisi euroa.", spoken: "Paljon tää maksaa? Viis euroo.", note: "shopping A1", en: "How much does this cost? It costs five euros." },
+        { fi: "Kello on kolme. · Kello on puoli neljä.", spoken: "Kello on puol neljä.", note: "puoli neljä = 3:30 (half to four!)", en: "It is 3:00. · It is 3:30." },
+        { fi: "Kello on varttia yli kolme / varttia vaille neljä.", spoken: "varttii yli / varttii vaille", note: "3:15 / 3:45", en: "Quarter past 3 / Quarter to 4." },
+        { fi: "maanantai → maanantaina → maanantaisin", spoken: "tänä / ensi / viime maanantaina", note: "base → on Monday → every Monday", en: "Monday → on Monday → on Mondays" },
+        { fi: "yksi, kaksi, kolme, neljä, viisi", spoken: "yks, kaks, kolme, neljä, viis", note: "1–5 · -toista for 11–19", en: "1, 2, 3, 4, 5" },
+        { fi: "kuusi, seitsemän, kahdeksan, yhdeksän, kymmenen", spoken: "kuus, seittemän, kaheksan, yheksän", note: "6–10 · 21 = kaksikymmentäyksi", en: "6, 7, 8, 9, 10" },
+        { fi: "Tämä maksaa yhden euron. Ostan kaksi omenaa.", spoken: "Tää maksaa yhen euron.", note: "number + singular partitive (2+)", en: "This costs €1. I buy two apples." },
       ],
     },
     everyday: {
-      title: "Everyday Vocabulary",
+      level: "A1",
+      title: "Saved Words",
       rows: [
-        { fi: "Hyvää huomenta!", spoken: "Huomenta!", note: "morning greeting", en: "Good morning!" },
-        { fi: "Kiitos paljon!", spoken: "Kiitti!", note: "ole hyvä = you're welcome", en: "Thank you very much!" },
-        { fi: "Anteeksi", spoken: "Sori / Anteeks", note: "polite attention / sorry", en: "Excuse me / Sorry" },
+        { fi: "Hyvää huomenta! · Kiitos paljon!", spoken: "Huomenta! · Kiitti!", note: "ole hyvä = you're welcome", en: "Good morning! · Thank you!" },
+        { fi: "Anteeksi, voitko toistaa hitaasti?", spoken: "Anteeks, voitsä toistaa?", note: "classroom A1", en: "Excuse me, can you repeat slowly?" },
         { fi: "kirja, vihko ja kynä", spoken: "kirja, vihko ja kynä", note: "classroom objects", en: "book, notebook, and pen" },
-        { fi: "kauppa → kaupassa", spoken: "kaupas", note: "inessive -ssa", en: "store → in the store" },
-        { fi: "koti → kotona", spoken: "koton", note: "special at-home form", en: "home → at home" },
-        { fi: "Tänään on nolla astetta.", spoken: "Tänää on nolla astet.", note: "everyday weather", en: "Today it is zero degrees." },
+      ],
+    },
+
+    /* ===== A2 EVERYDAY FINNISH (19 TOPICS) ===== */
+    a2_past: {
+      level: "A2",
+      title: "Past & NUT",
+      rows: [
+        { fi: "puhua → puhuin / en puhunut (me emme puhuneet)", spoken: "mä puhuin / en puhunu", note: "imperfect -i- · negative = en + NUT", en: "I spoke / I did not speak" },
+        { fi: "olla → olin / en ollut (he eivät olleet)", spoken: "mä olin / en ollu", note: "pl NUT ends in -neet/-leet", en: "I was / I was not" },
+        { fi: "tulla → tulin / en tullut · mennä → menin / en mennyt", spoken: "mä tulin / en tullu", note: "Type 3 NUT: -lut/-nyt/-sut", en: "I came / didn't · I went / didn't" },
+        { fi: "syödä → söin / en syönyt · juoda → join / en juonut", spoken: "mä söin / en syöny", note: "diphthong shortens before -i-", en: "I ate / didn't · I drank / didn't" },
+        { fi: "ottaa → otin · antaa → annoin · lukea → luin", spoken: "mä otin · annoin · luin", note: "Type 1 vowel & KPT changes", en: "I took · I gave · I read" },
+        { fi: "tietää → tiesin · käydä → kävin · saada → sain", spoken: "mä tiesin · kävin · sain", note: "key irregular past stems", en: "I knew · I visited · I got" },
+        { fi: "haluta → halusin / en halunnut · tarvita → tarvitsin", spoken: "mä halusin / en halunnu", note: "Type 4 -si-; Type 5 -tsi-", en: "I wanted / didn't · I needed" },
+      ],
+    },
+    a2_verb_overview: {
+      level: "A2",
+      title: "Verb Cheat Sheet",
+      rows: [
+        { fi: "puhua (1) → puhu- → puhun → puhuin → puhunut → puhutaan", spoken: "Type 1 model", note: "Stem | Present | Past | NUT | Passive", en: "to speak (all 5 forms)" },
+        { fi: "syödä (2) → syö- → syön → söin → syönyt → syödään", spoken: "Type 2 model", note: "Stem | Present | Past | NUT | Passive", en: "to eat (all 5 forms)" },
+        { fi: "tulla (3) → tule- → tulen → tulin → tullut → tullaan", spoken: "Type 3 model", note: "Stem | Present | Past | NUT | Passive", en: "to come (all 5 forms)" },
+        { fi: "haluta (4) → halua- → haluan → halusin → halunnut → halutaan", spoken: "Type 4 model", note: "Stem | Present | Past | NUT | Passive", en: "to want (all 5 forms)" },
+        { fi: "tarvita (5) → tarvitse- → tarvitsen → tarvitsin → tarvinnut → tarvitaan", spoken: "Type 5 model", note: "Stem | Present | Past | NUT | Passive", en: "to need (all 5 forms)" },
+        { fi: "vanheta (6) → vanhene- → vanhenen → vanhenin → vanhennut → vanhetaan", spoken: "Type 6 model", note: "Stem | Present | Past | NUT | Passive", en: "to grow old (all 5 forms)" },
+      ],
+    },
+    a2_perfect_obj: {
+      level: "A2",
+      title: "Perfect & Objects",
+      rows: [
+        { fi: "Olen asunut Suomessa kaksi vuotta.", spoken: "Mä oon asunu Suomes kaks vuotta.", note: "Perfect (olla + NUT): continues to now / experience", en: "I have lived in Finland for 2 years." },
+        { fi: "Asuin Turussa kaksi vuotta.", spoken: "Mä asuin Turus kaks vuotta.", note: "Imperfect: finished past period", en: "I lived in Turku for 2 years." },
+        { fi: "Olen käynyt Lapissa. / En ole käynyt.", spoken: "Mä oon käyny Lapis. / En oo käyny.", note: "negative perfect: en ole + NUT", en: "I have visited Lapland. / I haven't." },
+        { fi: "Luen kirjaa. vs Luen kirjan huomenna.", spoken: "in progress (partitive) vs whole goal (total)", note: "Object: two choices", en: "I'm reading a book. vs I'll read the whole book." },
+        { fi: "Ostin kirjan. / Ostin kirjat. / En ostanut kirjaa.", spoken: "ordinary active total object (-n / -t)", note: "negative ALWAYS takes partitive!", en: "I bought the book / books / didn't buy." },
+        { fi: "Osta kirja! · Kirja ostetaan. · Minun pitää ostaa kirja.", spoken: "imperative / passive / necessity → nominative!", note: "No -n on singular total object here", en: "Buy the book! · Book is bought · Must buy book" },
+        { fi: "Näen sinut. Kutsu hänet! En näe sinua.", spoken: "Mä nään sut. En nää sua.", note: "Pronoun total object ends in -t (minut/sinut/hänet)", en: "I see you. Call him/her! I don't see you." },
+      ],
+    },
+    a2_plurals_comp: {
+      level: "A2",
+      title: "Plurals & Compare",
+      rows: [
+        { fi: "talo → talot / taloja / talojen / taloissa", spoken: "nom · part · gen · iness (plural)", note: "plural marker -i- / -j-", en: "houses (plural forms)" },
+        { fi: "kirja → kirjat / kirjoja / kirjojen · koira → koiria", spoken: "a → o (kirjoja) vs a drops (koiria)", note: "learn plural stem with word type", en: "books · dogs" },
+        { fi: "nainen → naiset / naisia / naisten · lapsi → lapsia / lasten", spoken: "huone → huoneita / huoneiden", note: "key high-frequency plurals", en: "women · children · rooms" },
+        { fi: "iso → isompi → isoin · pieni → pienempi → pienin", spoken: "comparative -mpi · superlative -in", note: "built on genitive stem", en: "big/bigger/biggest · small/smaller/smallest" },
+        { fi: "hyvä → parempi → paras · pitkä → pidempi → pisin", spoken: "halpa → halvempi → halvin", note: "irregulars to memorize!", en: "good/better/best · long/longer/longest" },
+        { fi: "Helsinki on suurempi kuin Turku. (Turkua suurempi)", spoken: "Tämä on kaupungin paras kahvila.", note: "kuin + nom OR partitive + comp", en: "Helsinki is bigger than Turku. Best café." },
+        { fi: "paljon → enemmän → eniten · hyvin → paremmin → parhaiten", spoken: "vähän → vähemmän → vähiten", note: "comparing amount & manner", en: "more/most · better/best · less/least" },
+      ],
+    },
+    a2_polite_passive: {
+      level: "A2",
+      title: "Polite, Must & Passive",
+      rows: [
+        { fi: "Haluaisin kahvin. · Voisitko auttaa? · Saisinko laskun?", spoken: "Mä haluaisin kahvin. · Saisinko laskun?", note: "Polite conditional -isi- (not past!)", en: "I'd like a coffee. · Could you help? · Bill?" },
+        { fi: "Minun täytyy mennä. / Minun pitää mennä.", spoken: "Mun täytyy / pitää mennä.", note: "Necessity: genitive + 3rd sg verb", en: "I have to go." },
+        { fi: "Minun piti mennä. / Minun ei tarvitse mennä.", spoken: "Mun piti mennä. / Mun ei tarvii mennä.", note: "past necessity · no obligation", en: "I had to go. / I don't have to go." },
+        { fi: "Täällä puhutaan suomea. / Täällä ei puhuta englantia.", spoken: "Tääl puhutaan suomee.", note: "Passive present: one form for general people", en: "Finnish is spoken here. / English isn't." },
+        { fi: "syödään / ei syödä · tullaan / ei tulla · otetaan / ei oteta", spoken: "Mennään kahville! / Ei mennä vielä.", note: "Negative passive = drop -an/-än", en: "is eaten · is come · Let's go for coffee!" },
+      ],
+    },
+    a2_essive_clauses: {
+      level: "A2",
+      title: "Essive, -ksi & Clauses",
+      rows: [
+        { fi: "Työskentelen opettajana. · Lapsena asuin Oulussa.", spoken: "Mä oon töissä opettajana.", note: "Essive -na/-nä: role, state, or day (maanantaina)", en: "I work as a teacher. · As a child in Oulu." },
+        { fi: "Opiskelen opettajaksi. · Vesi muuttuu jääksi.", spoken: "Menen Suomeen kahdeksi viikoksi.", note: "Translative -ksi: change, goal, or duration", en: "Studying to become a teacher. · For 2 weeks." },
+        { fi: "Tiedän, että hän tulee.", spoken: "Mä tiedän, et se tulee.", note: "että = that (comma before clause)", en: "I know that he/she is coming." },
+        { fi: "Opiskelen, koska tarvitsen suomea.", spoken: "koska = because", note: "reason clause", en: "I study because I need Finnish." },
+        { fi: "Jos sataa, jään kotiin. · Kun tulen kotiin, syön.", spoken: "jos = if · kun = when", note: "condition & time clauses", en: "If it rains, I stay home. · When I get home, I eat." },
+        { fi: "Vaikka sataa, lähden ulos.", spoken: "vaikka = although", note: "concession clause", en: "Although it rains, I go out." },
+        { fi: "Nainen, joka asuu täällä… · Kirja, jonka luin…", spoken: "relative pronoun joka / jonka / joissa", note: "case matches job inside the clause", en: "The woman who lives here… · The book I read…" },
       ],
     },
   };
@@ -3345,13 +3478,13 @@
 
   function exportNotebookGoodnotes(format) {
     const today = DB.todayStr();
-    const keys = ["olla", "onko", "days", "numbers", "everyday"];
+    const keys = Object.keys(NOTEBOOK_MASTER_TABLES);
     if (format === "md") {
-      let md = `# 🇫🇮 ILoveFinland — Finnish Master Study Sheet (${today})\n\n`;
+      let md = `# ILoveFinland — Finnish A1 & A2 Power Grammar Sheet (${today})\n\n`;
       for (const k of keys) {
         const t = NOTEBOOK_MASTER_TABLES[k];
         const rows = getNotebookRows(k);
-        md += `## ${t.title}\n\n| Finnish (Suomi) | English |\n|---|---|\n`;
+        md += `## [${t.level || "A1"}] ${t.title}\n\n| Finnish (Suomi) | English |\n|---|---|\n`;
         rows.forEach((r) => {
           const sp = r.spoken ? ` • spoken: ${r.spoken}` : "";
           md += `| **${r.fi}** ${r.note || sp ? `*(${r.note || ""}${sp})*` : ""} | ${r.en} |\n`;
@@ -3423,41 +3556,72 @@
     });
   }
 
+  const A1_POWER_CHECK_QUESTIONS = [
+    { topic: "A1 Check · Vowel Harmony", promptFi: "Add the right ending to kylä (in the village):", promptEn: "Front vowels (ä, ö, y) take -ssä.", answer: "kylässä", fullFi: "Asun pienessä kylässä.", fullEn: "I live in a small village.", tip: "kylä has front vowels (y, ä) → -ssä, not -ssa.", opts: ["kylässä", "kylässa", "kylassa"] },
+    { topic: "A1 Check · Negation", promptFi: "Make negative: Minä puhun suomea.", promptEn: "Use negative verb + minä stem without -n.", answer: "En puhu suomea.", altAnswer: "Minä en puhu suomea.", fullFi: "En puhu suomea.", fullEn: "I do not speak Finnish.", tip: "Take puhun, drop -n → puhu, put en in front.", opts: ["En puhu suomea.", "En puhun suomea.", "Ei puhu suomea."] },
+    { topic: "A1 Check · Yes/No (-ko/-kö)", promptFi: "Make a yes/no question: Sinä asut Helsingissä.", promptEn: "Attach -ko/-kö to the verb and move it first.", answer: "Asutko Helsingissä?", altAnswer: "Asutko sinä Helsingissä?", fullFi: "Asutko Helsingissä?", fullEn: "Do you live in Helsinki?", tip: "asut has back vowels (a, u) → asutko.", opts: ["Asutko Helsingissä?", "Asutkö Helsingissä?", "Onko sinä asut Helsingissä?"] },
+    { topic: "A1 Check · Possession", promptFi: "Say: I have two children.", promptEn: "Owner in adessive (-lla) + on + number + singular partitive.", answer: "Minulla on kaksi lasta.", fullFi: "Minulla on kaksi lasta.", fullEn: "I have two children.", tip: "After numbers 2+, the noun is in singular partitive: lapsi → lasta.", opts: ["Minulla on kaksi lasta.", "Minulla on kaksi lapset.", "Minä olen kaksi lasta."] },
+    { topic: "A1 Check · Local Cases", promptFi: "Say: We are in Finland.", promptEn: "me + olla + Suomi in inessive (-ssa).", answer: "Olemme Suomessa.", altAnswer: "Me olemme Suomessa.", fullFi: "Me olemme Suomessa.", fullEn: "We are in Finland.", tip: "Suomi → Suome- + ssa = Suomessa.", opts: ["Olemme Suomessa.", "Olemme Suomissa.", "Olemme Suomella."] },
+    { topic: "A1 Check · KPT Verb Gradation", promptFi: "Give the minä form of lukea (to read):", promptEn: "Type 1 verb: k disappears in the weak grade.", answer: "luen", altAnswer: "minä luen", fullFi: "Minä luen kirjaa.", fullEn: "I am reading a book.", tip: "lukea → luen, luet, lukee, luemme, luette, lukevat.", opts: ["luen", "luken", "lukea"] },
+    { topic: "A1 Check · Imperative (te)", promptFi: "Say to several people: Come in!", promptEn: "Plural/polite imperative of tulla.", answer: "Tulkaa sisään!", fullFi: "Tulkaa sisään!", fullEn: "Come in! (to several people)", tip: "sinä = tule; te = tulkaa; negative = älä tule / älkää tulko.", opts: ["Tulkaa sisään!", "Tule sisään!", "Tulette sisään!"] },
+    { topic: "A1 Check · Telling Time", promptFi: "Say: It is half past three (3:30).", promptEn: "In Finnish, 'puoli' counts toward the NEXT hour.", answer: "Kello on puoli neljä.", fullFi: "Kello on puoli neljä.", fullEn: "It is half past three (3:30).", tip: "puoli neljä = half to four = 3:30!", opts: ["Kello on puoli neljä.", "Kello on puoli kolme.", "Kello on kolme puoli."] },
+    { topic: "A1 Check · Modals", promptFi: "Which means 'I do not have to come' (no obligation)?", promptEn: "Don't confuse 'en saa' (forbidden) with 'ei tarvitse'.", answer: "Minun ei tarvitse tulla.", fullFi: "Minun ei tarvitse tulla.", fullEn: "I do not have to come.", tip: "En saa tulla = I am not allowed (ban). Minun ei tarvitse = no obligation.", opts: ["Minun ei tarvitse tulla.", "En saa tulla.", "En osaa tulla."] },
+    { topic: "A1 Check · Special Koti", promptFi: "Menen ___ (home, to home).", promptEn: "Koti has special local forms: kotona / kotoa / kotiin.", answer: "kotiin", fullFi: "Menen kotiin.", fullEn: "I am going home.", tip: "kotona (at home), kotoa (from home), kotiin (to home).", opts: ["kotiin", "kotona", "kotoa"] },
+  ];
+
+  const A2_POWER_CHECK_QUESTIONS = [
+    { topic: "A2 Check · Past Tense", promptFi: "Put into the past: Menen kauppaan.", promptEn: "Imperfect tense of mennä (men- + i + n).", answer: "Menin kauppaan.", fullFi: "Menin kauppaan.", fullEn: "I went to the shop.", tip: "mennä → menen (present) → menin (past).", opts: ["Menin kauppaan.", "Menoin kauppaan.", "Menisin kauppaan."] },
+    { topic: "A2 Check · Negative Past", promptFi: "Make negative past: Minä tulin.", promptEn: "Negative verb + NUT participle (tullut).", answer: "En tullut.", altAnswer: "Minä en tullut.", fullFi: "En tullut eilen.", fullEn: "I did not come yesterday.", tip: "Negative past NEVER puts -i- on the verb: en + tullut (pl: emme tulleet).", opts: ["En tullut.", "En tulin.", "En tule."] },
+    { topic: "A2 Check · Plural Partitive", promptFi: "Give the plural partitive of kirja (book):", promptEn: "Ends in -a/-ä with plural stem a → o.", answer: "kirjoja", fullFi: "Meillä on paljon kirjoja.", fullEn: "We have many books.", tip: "kirja → kirjoja (plural partitive), kirjojen (plural genitive).", opts: ["kirjoja", "kirjaa", "kirjat"] },
+    { topic: "A2 Check · Negative Imperative", promptFi: "Say: Don't go there!", promptEn: "Negative sinä imperative: älä + weak stem.", answer: "Älä mene sinne!", fullFi: "Älä mene sinne!", fullEn: "Don't go there!", tip: "menen → drop -n → mene → Älä mene!", opts: ["Älä mene sinne!", "Ei mene sinne!", "Älkää mene sinne!"] },
+    { topic: "A2 Check · Partitive vs Total Object", promptFi: "Say: I am reading the book. (in progress)", promptEn: "Unfinished action takes the partitive object.", answer: "Luen kirjaa.", fullFi: "Luen kirjaa.", fullEn: "I am reading a book (in progress).", tip: "Luen kirjaa (in progress) vs Luen kirjan huomenna (whole book).", opts: ["Luen kirjaa.", "Luen kirjan.", "Luen kirja."] },
+    { topic: "A2 Check · Numbers & Total Object", promptFi: "Say: I bought three books.", promptEn: "Past of ostaa (ostin) + kolme + singular partitive.", answer: "Ostin kolme kirjaa.", fullFi: "Ostin kolme kirjaa.", fullEn: "I bought three books.", tip: "After a number 2+, the noun stays singular partitive: kolme kirjaa.", opts: ["Ostin kolme kirjaa.", "Ostin kolme kirjat.", "Ostin kolme kirjoja."] },
+    { topic: "A2 Check · Comparison", promptFi: "Say: Helsinki is bigger than Turku.", promptEn: "Comparative -mpi (suuri → suurempi) + kuin.", answer: "Helsinki on suurempi kuin Turku.", altAnswer: "Helsinki on Turkua suurempi.", fullFi: "Helsinki on suurempi kuin Turku.", fullEn: "Helsinki is bigger than Turku.", tip: "suuri → suurempi → suurin. Also valid: Helsinki on Turkua suurempi.", opts: ["Helsinki on suurempi kuin Turku.", "Helsinki on suurin kuin Turku.", "Helsinki on suuri kuin Turku."] },
+    { topic: "A2 Check · Passive Present", promptFi: "Passive of puhua: Täällä ___ suomea.", promptEn: "Type 1 weak stem + -taan/-tään.", answer: "puhutaan", fullFi: "Täällä puhutaan suomea.", fullEn: "Finnish is spoken here.", tip: "puhua → puhutaan (negative: ei puhuta).", opts: ["puhutaan", "puhuu", "puhuvat"] },
+    { topic: "A2 Check · Necessity", promptFi: "Say: I have to go.", promptEn: "Genitive person (Minun) + täytyy/pitää + base verb.", answer: "Minun täytyy mennä.", altAnswer: "Minun pitää mennä.", fullFi: "Minun täytyy mennä.", fullEn: "I have to go.", tip: "In necessity constructions, the person is in genitive (Minun) and verb stays 3rd sg.", opts: ["Minun täytyy mennä.", "Minä täytyyn mennä.", "Minulla täytyy mennä."] },
+    { topic: "A2 Check · Polite Conditional", promptFi: "Say politely: I would like a coffee.", promptEn: "Conditional -isi- of haluta: haluaisin.", answer: "Haluaisin kahvin.", altAnswer: "Haluaisin kahvia.", fullFi: "Haluaisin kahvin.", fullEn: "I would like a coffee.", tip: "Polite -isi- softens requests: Haluaisin…, Voisitko…, Saisinko…", opts: ["Haluaisin kahvin.", "Halusin kahvin.", "Haluan kahvin."] },
+    { topic: "A2 Check · Perfect Tense", promptFi: "Say: I have lived in Finland for two years. (still living here)", promptEn: "Present olla + NUT participle (olen asunut).", answer: "Olen asunut Suomessa kaksi vuotta.", fullFi: "Olen asunut Suomessa kaksi vuotta.", fullEn: "I have lived in Finland for two years.", tip: "Asuin = finished past. Olen asunut = continues to now!", opts: ["Olen asunut Suomessa kaksi vuotta.", "Asuin Suomessa kaksi vuotta.", "Olen asuin Suomessa kaksi vuotta."] },
+    { topic: "A2 Check · Essive vs Translative", promptFi: "Opiskelen ___ (to become a teacher).", promptEn: "Change / goal takes translative -ksi (opettajaksi).", answer: "opettajaksi", fullFi: "Opiskelen opettajaksi.", fullEn: "I am studying to become a teacher.", tip: "opettajana (-na = role now: work as) vs opettajaksi (-ksi = becoming).", opts: ["opettajaksi", "opettajana", "opettajassa"] },
+  ];
+
   function getCombinedQuizPool() {
     const src = state.quizSource || "mixed";
     const allEps = getAllPodcastEpisodes();
     const curEp = allEps.find((x) => x.id === state.podcastEpisodeId) || allEps[0];
     const podItems = getPodcastItems(curEp);
     const podQs = buildQuestionsFromItems(podItems, curEp.title);
-    const savedQs = buildQuestionsFromItems((state.flashcards || []).slice(0, 14), "⭐ Saved Words");
-    const extraA1 = [
-      { topic: "A1 Numbers & Time", promptFi: "Paljonko kello on? Kello on ___ (9).", promptEn: "What time is it? It is nine o'clock.", answer: "yhdeksän", fullFi: "Kello on yhdeksän.", fullEn: "It is nine o'clock.", tip: "7 = seitsemän, 8 = kahdeksan, 9 = yhdeksän, 10 = kymmenen.", opts: ["yhdeksän", "kahdeksan", "seitsemän"] },
-      { topic: "A1 Weather", promptFi: "Tänään on ___ astetta. (0°C)", promptEn: "Today it is zero degrees.", answer: "nolla", fullFi: "Tänään on nolla astetta.", fullEn: "Today it is zero degrees.", tip: "nolla astetta = zero degrees; pakkasta = below zero.", opts: ["nolla", "kylmä", "sataa"] },
-      { topic: "A1 Clothes & Colors", promptFi: "Minulla on ___ takki. (blue)", promptEn: "I have a blue jacket.", answer: "sininen", fullFi: "Minulla on sininen takki.", fullEn: "I have a blue jacket.", tip: "sininen = blue, punainen = red, vihreä = green.", opts: ["sininen", "punainen", "vihreä"] },
-      { topic: "A1 Fruits & Food", promptFi: "Haluaisin yhden ___, kiitos. (apple)", promptEn: "I would like one apple, please.", answer: "omenan", fullFi: "Haluaisin yhden omenan, kiitos.", fullEn: "I would like one apple, please.", tip: "omena = apple (yhden omenan = one apple).", opts: ["omenan", "banaanin", "leivän"] },
-      { topic: "A1 Months", promptFi: "Mikä kuukausi on tammikuu?", promptEn: "Which month is tammikuu?", answer: "January", fullFi: "Tammikuu on vuoden ensimmäinen kuukausi.", fullEn: "January is the first month of the year.", tip: "tammikuu = January, helmikuu = February, joulukuu = December.", opts: ["January", "December", "June"] },
-    ];
-    const grammarQs = [...SCHOOL_FINNISH_QUESTIONS, ...extraA1];
+    const savedQs = buildQuestionsFromItems((state.flashcards || []).slice(0, 14), "Saved Words");
+    const a1Pool = [...A1_POWER_CHECK_QUESTIONS, ...SCHOOL_FINNISH_QUESTIONS];
+    const a2Pool = [...A2_POWER_CHECK_QUESTIONS];
+    const mistakes = loadMistakeBank();
 
+    if (src === "mistakes") {
+      return mistakes.length ? mistakes : a1Pool;
+    }
     if (src === "podcast") {
-      return podQs.length ? podQs : grammarQs;
+      return podQs.length ? podQs : a1Pool;
     }
-    if (src === "grammar") {
-      return grammarQs;
+    if (src === "a1" || src === "grammar") {
+      return a1Pool;
     }
-    // Mixed: interleave podcast + saved words + A1 grammar so every session feels fresh!
+    if (src === "a2") {
+      return a2Pool;
+    }
+    // Mixed: interleave A1 Check + A2 Check + current chapter + saved words
     const mixed = [];
-    const maxLen = Math.max(podQs.length, grammarQs.length, savedQs.length);
+    const maxLen = Math.max(podQs.length, a1Pool.length, a2Pool.length, savedQs.length);
     for (let i = 0; i < maxLen; i++) {
+      if (a1Pool[i]) mixed.push(a1Pool[i]);
+      if (a2Pool[i]) mixed.push(a2Pool[i]);
       if (podQs[i]) mixed.push(podQs[i]);
-      if (grammarQs[i]) mixed.push(grammarQs[i]);
       if (savedQs[i]) mixed.push(savedQs[i]);
     }
-    return mixed.length ? mixed : grammarQs;
+    return mixed.length ? mixed : a1Pool;
   }
 
   function getActiveQuizQuestion() {
-    if (state.weakQuizQueue && state.weakQuizQueue.length && state.streetIdx > 0 && state.streetIdx % 3 === 0) {
+    const src = state.quizSource || "mixed";
+    if (src !== "mistakes" && state.weakQuizQueue && state.weakQuizQueue.length && state.streetIdx > 0 && state.streetIdx % 4 === 0) {
       return state.weakQuizQueue[0];
     }
     const quizPool = getCombinedQuizPool();
@@ -3465,20 +3629,27 @@
   }
 
   function renderTabNotebookAndDrills() {
-    const tblId = state.notebookTableId || "olla";
+    const nbLevel = state.notebookLevel === "A2" ? "A2" : "A1";
+    const levelTables = Object.entries(NOTEBOOK_MASTER_TABLES).filter(([, meta]) => (meta.level || "A1") === nbLevel);
+    let tblId = state.notebookTableId || levelTables[0][0];
+    if (!levelTables.some(([id]) => id === tblId)) {
+      tblId = levelTables[0][0];
+      state.notebookTableId = tblId;
+    }
     const rows = getNotebookRows(tblId);
     const q = getActiveQuizQuestion();
     const quizSrc = state.quizSource || "mixed";
     const quizMode = state.quizInputMode || "mc";
+    const mistakeCount = loadMistakeBank().length;
 
     return `
       <div class="fl3-stack-notebook">
-        <!-- TOP CARD: QUICK A1 PRACTICE QUIZ (APPLE MINIMUM POLISH) -->
-        <section class="fl3-card accent" aria-label="Quick A1 Practice Quiz">
+        <!-- TOP CARD: QUICK A1–A2 MASTERY QUIZ -->
+        <section class="fl3-card accent" aria-label="Quick A1-A2 Practice Quiz">
           <div class="fl3-card-head">
             <h2 class="fl3-card-title">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
-              <span>Quick A1 Quiz</span>
+              <span>Quick A1–A2 Quiz</span>
             </h2>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="fl3-badge">${esc(q.topic)}</span>
@@ -3489,9 +3660,11 @@
           <!-- Quiz Source Pills + Answer Mode Toggle -->
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="fl3-btn ${quizSrc === "mixed" ? "active" : ""}" data-fl-quiz-source="mixed" style="padding:7px 12px;">Mixed</button>
-              <button type="button" class="fl3-btn ${quizSrc === "podcast" ? "active" : ""}" data-fl-quiz-source="podcast" style="padding:7px 12px;">Current Chapter</button>
-              <button type="button" class="fl3-btn ${quizSrc === "grammar" ? "active" : ""}" data-fl-quiz-source="grammar" style="padding:7px 12px;">A1 Grammar</button>
+              <button type="button" class="fl3-btn ${quizSrc === "mixed" ? "active" : ""}" data-fl-quiz-source="mixed" style="padding:7px 11px;">Mixed</button>
+              <button type="button" class="fl3-btn ${quizSrc === "a1" || quizSrc === "grammar" ? "active" : ""}" data-fl-quiz-source="a1" style="padding:7px 11px;">A1 Check</button>
+              <button type="button" class="fl3-btn ${quizSrc === "a2" ? "active" : ""}" data-fl-quiz-source="a2" style="padding:7px 11px;">A2 Check</button>
+              <button type="button" class="fl3-btn ${quizSrc === "podcast" ? "active" : ""}" data-fl-quiz-source="podcast" style="padding:7px 11px;">Chapter</button>
+              ${mistakeCount > 0 ? `<button type="button" class="fl3-btn ${quizSrc === "mistakes" ? "active" : ""}" data-fl-quiz-source="mistakes" style="padding:7px 11px;border-color:rgba(248,113,113,0.45);color:#FCA5A5;">Mistakes (${mistakeCount})</button>` : ""}
             </div>
             <div style="display:flex;gap:6px;">
               <button type="button" class="fl3-btn ${quizMode === "mc" ? "active" : ""}" data-fl-quiz-mode="mc" style="padding:7px 11px;">Choices</button>
@@ -3538,14 +3711,16 @@
           }
         </section>
 
-        <!-- BOTTOM CARD: REFERENCE TABLES & SAVED WORDS -->
-        <section class="fl3-card" aria-label="A1 Reference Tables">
+        <!-- BOTTOM CARD: A1 & A2 POWER GRAMMAR REFERENCE TABLES -->
+        <section class="fl3-card" aria-label="A1 and A2 Power Grammar Reference Tables">
           <div class="fl3-card-head">
             <h2 class="fl3-card-title">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-              <span>Reference Tables</span>
+              <span>Power Grammar (${nbLevel})</span>
             </h2>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="fl3-btn ${nbLevel === "A1" ? "active" : ""}" data-fl-nb-level="A1" style="padding:6px 11px;">A1</button>
+              <button type="button" class="fl3-btn ${nbLevel === "A2" ? "active" : ""}" data-fl-nb-level="A2" style="padding:6px 11px;">A2</button>
               <button type="button" class="fl3-btn ${state.showSpokenTable ? "active" : ""}" id="fl-nb-spoken-toggle" title="Show everyday spoken Finnish (puhekieli)">Spoken: ${state.showSpokenTable ? "ON" : "OFF"}</button>
               <button type="button" class="fl3-btn" id="fl-nb-export-md">Export .md</button>
               <button type="button" class="fl3-btn primary" id="fl-nb-export-pdf">PDF</button>
@@ -3553,7 +3728,7 @@
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-            ${Object.entries(NOTEBOOK_MASTER_TABLES).map(([id, meta]) => `
+            ${levelTables.map(([id, meta]) => `
               <button type="button" class="fl3-btn ${tblId === id ? "active" : ""}" data-fl-nb-table="${id}">${esc(meta.title)}</button>
             `).join("")}
           </div>
@@ -4499,6 +4674,16 @@
     root.querySelector("#fl-nb-export-md")?.addEventListener("click", () => exportNotebookGoodnotes("md"));
     root.querySelector("#fl-nb-export-pdf")?.addEventListener("click", () => exportNotebookGoodnotes("pdf"));
 
+    root.querySelectorAll("[data-fl-nb-level]").forEach((b) => {
+      b.onclick = () => {
+        const lvl = b.getAttribute("data-fl-nb-level") === "A2" ? "A2" : "A1";
+        state.notebookLevel = lvl;
+        const firstForLevel = Object.entries(NOTEBOOK_MASTER_TABLES).find(([, meta]) => (meta.level || "A1") === lvl);
+        if (firstForLevel) state.notebookTableId = firstForLevel[0];
+        renderActiveView();
+      };
+    });
+
     root.querySelectorAll("[data-fl-quiz-source]").forEach((b) => {
       b.onclick = () => {
         state.quizSource = b.getAttribute("data-fl-quiz-source") || "mixed";
@@ -4532,11 +4717,22 @@
         if (state.weakQuizQueue && state.weakQuizQueue.length && state.weakQuizQueue[0].promptFi === q.promptFi) {
           state.weakQuizQueue.shift();
         }
+        // Clear from persistent Mistake Bank once answered correctly
+        const curMistakes = loadMistakeBank();
+        const filtered = curMistakes.filter((m) => m.promptFi !== q.promptFi);
+        if (filtered.length !== curMistakes.length) saveMistakeBank(filtered);
         getRoastLine(false);
         state.streetFeedback = { ok: true, roast: "" };
       } else {
+        const cleanMissed = Object.assign({}, q, { topic: "Review Missed" });
         if (state.weakQuizQueue && !state.weakQuizQueue.some((w) => w.promptFi === q.promptFi)) {
-          state.weakQuizQueue.push(Object.assign({}, q, { topic: "🔁 Review Missed Word" }));
+          state.weakQuizQueue.push(cleanMissed);
+        }
+        // Persist in localStorage Mistake Bank
+        const curMistakes = loadMistakeBank();
+        if (!curMistakes.some((m) => m.promptFi === q.promptFi)) {
+          curMistakes.unshift(cleanMissed);
+          saveMistakeBank(curMistakes);
         }
         state.streetFeedback = { ok: false, roast: getRoastLine(true) };
       }
