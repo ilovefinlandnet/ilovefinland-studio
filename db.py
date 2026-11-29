@@ -4664,6 +4664,15 @@ def sync_live_news_plan_ideas(db_path: str = DB_PATH) -> None:
             except sqlite3.OperationalError:
                 pass
 
+            # Keep official City of Helsinki Events cleanly categorized under Events -> Culture & Events
+            conn.execute(
+                """
+                UPDATE plan_ideas
+                SET section = 'Events', category = 'Culture & Events'
+                WHERE outlet = 'City of Helsinki Events' AND section != 'Events'
+                """
+            )
+
             today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             now_iso = utc_now_iso()
 

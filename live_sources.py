@@ -989,17 +989,19 @@ def fetch_live_finnish_events(max_items: int = 24, timeout: float = 4.5) -> List
     from concurrent.futures import ThreadPoolExecutor
     from datetime import timedelta
 
-    end_iso = (datetime.now(timezone.utc) + timedelta(days=35)).strftime("%Y-%m-%d")
+    now_utc = datetime.now(timezone.utc)
+    start_iso = now_utc.strftime("%Y-%m-%d")
+    end_iso = (now_utc + timedelta(days=35)).strftime("%Y-%m-%d")
 
     api_targets = [
         (
-            f"https://api.hel.fi/linkedevents/v1/event/?start=now&end={end_iso}&language=en&sort=-last_modified_time&include=location&page_size=20",
+            f"https://api.hel.fi/linkedevents/v1/event/?start={start_iso}&end={end_iso}&language=en&sort=-start_time&include=location&page_size=40",
             "City of Helsinki Events",
             "Helsinki",
             "https://tapahtumat.hel.fi/en/events/",
         ),
         (
-            f"https://api.hel.fi/linkedevents/v1/event/?start=now&end={end_iso}&language=en&sort=start_time&include=location&page_size=20",
+            f"https://api.hel.fi/linkedevents/v1/event/?start={start_iso}&end={end_iso}&language=en&sort=-last_modified_time&include=location&page_size=40",
             "City of Helsinki Events",
             "Helsinki",
             "https://tapahtumat.hel.fi/en/events/",
@@ -1054,6 +1056,19 @@ def fetch_live_finnish_events(max_items: int = 24, timeout: float = 4.5) -> List
 
                 start_raw = ev.get("start_time") or ""
                 end_raw = ev.get("end_time") or ""
+                # Skip permanent/multi-year museum exhibits (only keep timely upcoming/seasonal events)
+                try:
+                    if start_raw:
+                        dt_start = datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
+                        if dt_start < (now_utc - timedelta(days=21)):
+                            continue
+                        if end_raw:
+                            dt_end = datetime.fromisoformat(end_raw.replace("Z", "+00:00"))
+                            if (dt_end - dt_start).days > 120:
+                                continue
+                except Exception:
+                    pass
+
                 date_label = _fmt_event_date(start_raw)
                 if end_raw and end_raw[:10] != start_raw[:10]:
                     date_label = f"{date_label} – {_fmt_event_date(end_raw)}"
@@ -1090,7 +1105,7 @@ def fetch_live_finnish_events(max_items: int = 24, timeout: float = 4.5) -> List
                     "source_claim": claim_text,
                     "outlet": outlet,
                     "section": "Events",
-                    "category": "Events",
+                    "category": "Culture & Events",
                     "region": city,
                     "priority_rank": 1 if (title_en and img_url) else 2,
                     "is_verified": True,
