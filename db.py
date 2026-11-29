@@ -301,13 +301,14 @@ def init_db(db_path: str = DB_PATH) -> None:
             except sqlite3.OperationalError:
                 pass
 
-        # Ensure plan_ideas schema migrations (region, priority_rank, outlet, published_time, is_breaking)
+        # Ensure plan_ideas schema migrations (region, priority_rank, outlet, published_time, is_breaking, sources_json)
         for col_name, col_sql in (
             ("region", "TEXT NOT NULL DEFAULT 'Pan-Finland'"),
             ("priority_rank", "INTEGER NOT NULL DEFAULT 2"),
             ("outlet", "TEXT"),
             ("published_time", "TEXT"),
             ("is_breaking", "INTEGER NOT NULL DEFAULT 0"),
+            ("sources_json", "TEXT"),
         ):
             try:
                 conn.execute(f"ALTER TABLE plan_ideas ADD COLUMN {col_name} {col_sql}")
@@ -4592,28 +4593,104 @@ def reclassify_misplaced_travel_ideas(db_path: str = DB_PATH) -> int:
     return updated
 
 
+_IDEA_MERGE_STOPWORDS = {
+    "the", "and", "for", "with", "from", "that", "this", "into", "over", "after", "about",
+    "have", "will", "says", "said", "more", "than", "your", "their", "what", "when", "where",
+    "finland", "finnish", "helsinki", "news", "report", "new", "year", "years", "first", "how",
+    "police", "government", "minister", "city", "people", "today", "week", "month", "time",
+    "suomi", "suomen", "helsingin", "poliisi", "hallitus", "uutiset", "nyt", "myös", "sekä",
+    "että", "mutta", "vuoden", "tänään", "uusi", "uutta", "kertoo", "mukaan",
+}
+
+
+def _idea_topic_tokens(title: str) -> set:
+    words = re.sub(r"[^a-z0-9äöå\s]", " ", (title or "").lower()).split()
+    return {w for w in words if len(w) >= 3 and w not in _IDEA_MERGE_STOPWORDS}
+
+
+def _parse_sources_json(raw_json: Optional[str], fallback_outlet: str = "", fallback_url: str = "", fallback_title: str = "") -> List[Dict[str, str]]:
+    sources: List[Dict[str, str]] = []
+    if raw_json:
+        try:
+            parsed = json.loads(raw_json)
+            if isinstance(parsed, list):
+                for s in parsed:
+                    if isinstance(s, dict) and (s.get("outlet") or s.get("url")):
+                        sources.append({
+                            "outlet": str(s.get("outlet") or "Verified Source").strip(),
+                            "url": str(s.get("url") or "").strip(),
+                            "title": str(s.get("title") or "").strip(),
+                            "added_at": str(s.get("added_at") or "").strip(),
+                        })
+        except Exception:
+            pass
+    if not sources and (fallback_outlet or fallback_url):
+        sources.append({
+            "outlet": (fallback_outlet or "Verified Source").strip(),
+            "url": (fallback_url or "").strip(),
+            "title": (fallback_title or "").strip(),
+            "added_at": "",
+        })
+    return sources
+
+
 def sync_live_news_plan_ideas(db_path: str = DB_PATH) -> None:
-    """Sync today's live breaking news and hot topics into suggested plan ideas.
-    
-    Strictly follows editorial rules:
-    1. Finland comes first across all website sections (News, Finland Guide, Things to Do, Travel, Food & Restaurants, Events).
-    2. Covers all of Finland (Lapland, Lakeland, Archipelago, Helsinki, Eastern Finland, Pan-Finland).
-    3. Major international breaking news comes second (lower priority).
-    4. Automatically recommends valid existing website sections & categories according to ilovefinland.net taxonomy.
-    5. Discards clickbait or low-value fluff.
+    """Sync today's live breaking news across 12+ Finnish & Nordic outlets into plan_ideas.
+
+    Cross-scan smart merging (48-hour window):
+    - If another news company covers the same story later, UPDATE the existing row's
+      structured sources_json, outlet list, and source_claim instead of creating duplicates.
+    - Respects existing status (never resurrects dismissed or accepted/covered rows).
     """
     reclassify_misplaced_travel_ideas(db_path=db_path)
     try:
         import live_sources
         import editorial_engine
-        live_news = live_sources.fetch_live_finnish_news(max_items=80)
+        live_news = live_sources.fetch_live_finnish_news(max_items=100)
         if not live_news:
             return
         conn = get_connection(db_path)
         items_added = 0
+        items_merged = 0
         try:
+            # Ensure sources_json column exists even on hot-reloaded DB
+            try:
+                conn.execute("ALTER TABLE plan_ideas ADD COLUMN sources_json TEXT")
+            except sqlite3.OperationalError:
+                pass
+
             today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             now_iso = utc_now_iso()
+
+            # Load recent rows (last 48 hours) for cross-scan duplicate merging
+            recent_db_rows = conn.execute(
+                """
+                SELECT id, title, outlet, source_url, source_claim, sources_json, priority_rank, is_breaking, status
+                FROM plan_ideas
+                WHERE target_date_hki >= date('now', '-2 days')
+                   OR created_at >= datetime('now', '-48 hours')
+                ORDER BY id DESC
+                """
+            ).fetchall()
+
+            recent_index: List[Dict[str, Any]] = []
+            for r in recent_db_rows:
+                srcs = _parse_sources_json(r["sources_json"], r["outlet"] or "", r["source_url"] or "", r["title"] or "")
+                recent_index.append({
+                    "id": r["id"],
+                    "title": r["title"] or "",
+                    "title_l": (r["title"] or "").lower().strip(),
+                    "tokens": _idea_topic_tokens(r["title"] or ""),
+                    "source_url": (r["source_url"] or "").strip(),
+                    "source_claim": r["source_claim"] or "",
+                    "sources": srcs,
+                    "urls": {s["url"] for s in srcs if s.get("url")},
+                    "outlets_l": {s["outlet"].lower() for s in srcs if s.get("outlet")},
+                    "priority_rank": r["priority_rank"] or 2,
+                    "is_breaking": r["is_breaking"] or 0,
+                    "status": r["status"] or "suggested",
+                })
+
             for item in live_news:
                 title = item.get("title", "").strip()
                 desc = item.get("description", "").strip()
@@ -4624,54 +4701,159 @@ def sync_live_news_plan_ideas(db_path: str = DB_PATH) -> None:
                 if title.lower() in ["tech life", "news update", "latest news"]:
                     continue
 
-                exists = conn.execute("SELECT id FROM plan_ideas WHERE title = ?", (title,)).fetchone()
-                if not exists:
+                title_l = title.lower().strip()
+                link = (item.get("link") or "").strip()
+                outlet = (item.get("outlet") or infer_outlet_name(link, "")).strip()
+                toks = _idea_topic_tokens(title)
+
+                # Build incoming source list (may already contain multiple outlets from same-scan merge)
+                incoming_sources: List[Dict[str, str]] = []
+                raw_outlets = [o.strip() for o in outlet.split(",") if o.strip() and not o.strip().startswith("+")]
+                raw_links = item.get("all_sources") if isinstance(item.get("all_sources"), list) else ([link] if link else [])
+                for idx_o, o_name in enumerate(raw_outlets or [outlet]):
+                    o_url = raw_links[idx_o] if idx_o < len(raw_links) else (link if idx_o == 0 else "")
+                    incoming_sources.append({
+                        "outlet": o_name,
+                        "url": o_url,
+                        "title": title,
+                        "added_at": now_iso,
+                    })
+
+                # 1. Check exact title match across all history first (prevent re-inserting older rows)
+                matched_entry = None
+                for rec in recent_index:
+                    if rec["title_l"] == title_l or (link and link in rec["urls"]):
+                        matched_entry = rec
+                        break
+
+                # 2. Smart cross-scan topic similarity match within last 48h (Safeguard B: >= 3 shared specific tokens OR >= 2 with Jaccard >= 0.45)
+                if matched_entry is None and len(toks) >= 3:
+                    for rec in recent_index:
+                        rtoks = rec["tokens"]
+                        if len(rtoks) < 3:
+                            continue
+                        inter = len(toks & rtoks)
+                        union = len(toks | rtoks)
+                        if inter >= 3 or (inter >= 2 and union > 0 and (inter / union) >= 0.45):
+                            matched_entry = rec
+                            break
+
+                if matched_entry is not None:
+                    # Merge any new outlets / URLs / facts into the EXISTING row (respecting its status!)
+                    changed = False
+                    for inc in incoming_sources:
+                        inc_url = inc.get("url", "")
+                        inc_out_l = inc.get("outlet", "").lower()
+                        if (inc_url and inc_url in matched_entry["urls"]) or (inc_out_l and inc_out_l in matched_entry["outlets_l"]):
+                            continue
+                        matched_entry["sources"].append(inc)
+                        if inc_url:
+                            matched_entry["urls"].add(inc_url)
+                        if inc_out_l:
+                            matched_entry["outlets_l"].add(inc_out_l)
+                        changed = True
+
+                    if changed:
+                        all_outlets_clean = []
+                        for s in matched_entry["sources"]:
+                            if s["outlet"] and s["outlet"] not in all_outlets_clean:
+                                all_outlets_clean.append(s["outlet"])
+                        outlet_str = ", ".join(all_outlets_clean[:3]) + (f" +{len(all_outlets_clean) - 3}" if len(all_outlets_clean) > 3 else "")
+                        new_claim = matched_entry["source_claim"]
+                        if desc and desc not in new_claim:
+                            new_claim = f"{new_claim} | {outlet}: {desc}"[:1200]
+                        matched_entry["source_claim"] = new_claim
+                        fit_note = f"Covered by {len(all_outlets_clean)} sources: {', '.join(all_outlets_clean[:4])}."
+                        conn.execute(
+                            """
+                            UPDATE plan_ideas
+                            SET outlet = ?, sources_json = ?, source_claim = ?, fit_reason = ?
+                            WHERE id = ?
+                            """,
+                            (
+                                outlet_str,
+                                json.dumps(matched_entry["sources"], ensure_ascii=False),
+                                new_claim,
+                                fit_note,
+                                matched_entry["id"],
+                            ),
+                        )
+                        items_merged += 1
+                    continue
+
+                # Also guard against exact older (>48h) title duplicates
+                older_exists = conn.execute("SELECT id FROM plan_ideas WHERE title = ?", (title,)).fetchone()
+                if older_exists:
+                    continue
+
+                rec_sec, rec_cat, _, _ = editorial_engine.recommend_section_and_category(title, desc)
+                section = item.get("section") or rec_sec or "News"
+                category = item.get("category") or rec_cat or "Finland"
+
+                # Validate strictly against ILF taxonomy
+                valid_cats = editorial_engine.ILF_VALID_SECTION_CATEGORIES.get(section, [])
+                if category not in valid_cats:
                     rec_sec, rec_cat, _, _ = editorial_engine.recommend_section_and_category(title, desc)
-                    section = item.get("section") or rec_sec or "News"
-                    category = item.get("category") or rec_cat or "Finland"
+                    section = rec_sec
+                    category = rec_cat
 
-                    # Validate strictly against ILF taxonomy
-                    valid_cats = editorial_engine.ILF_VALID_SECTION_CATEGORIES.get(section, [])
-                    if category not in valid_cats:
-                        rec_sec, rec_cat, _, _ = editorial_engine.recommend_section_and_category(title, desc)
-                        section = rec_sec
-                        category = rec_cat
+                region, priority_rank, priority_label = editorial_engine.detect_region_and_priority(title, desc, section, category)
+                if item.get("region"):
+                    region = item["region"]
+                if item.get("priority_rank"):
+                    priority_rank = item["priority_rank"]
 
-                    region, priority_rank, priority_label = editorial_engine.detect_region_and_priority(title, desc, section, category)
-                    if item.get("region"):
-                        region = item["region"]
-                    if item.get("priority_rank"):
-                        priority_rank = item["priority_rank"]
+                pub_date = item.get("pub_date") or today_str
+                is_breaking = 1 if priority_rank == 1 else 0
+                sources_json_str = json.dumps(incoming_sources, ensure_ascii=False)
 
-                    outlet = item.get("outlet") or infer_outlet_name(item.get("link", ""), priority_label)
-                    pub_date = item.get("pub_date") or today_str
-                    is_breaking = 1 if priority_rank == 1 else 0
-
-                    conn.execute(
-                        """
-                        INSERT INTO plan_ideas (section, category, region, priority_rank, title, angle, source_url, source_claim, target_date_hki, fit_reason, recommended_format, status, created_at, outlet, published_time, is_breaking)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Article + Static Post', 'suggested', ?, ?, ?, ?)
-                        """,
-                        (
-                            section,
-                            category,
-                            region,
-                            priority_rank,
-                            title,
-                            desc,
-                            item.get("link", "https://yle.fi/uutiset"),
-                            desc,
-                            today_str,
-                            f"{priority_label} • Discovered from {outlet}.",
-                            now_iso,
-                            outlet,
-                            pub_date,
-                            is_breaking,
-                        ),
-                    )
-                    items_added += 1
+                cur = conn.execute(
+                    """
+                    INSERT INTO plan_ideas (section, category, region, priority_rank, title, angle, source_url, source_claim, target_date_hki, fit_reason, recommended_format, status, created_at, outlet, published_time, is_breaking, sources_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Article + Static Post', 'suggested', ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        section,
+                        category,
+                        region,
+                        priority_rank,
+                        title,
+                        desc,
+                        link or "https://yle.fi/uutiset",
+                        desc,
+                        today_str,
+                        f"{priority_label} • Discovered from {outlet}.",
+                        now_iso,
+                        outlet,
+                        pub_date,
+                        is_breaking,
+                        sources_json_str,
+                    ),
+                )
+                new_id = cur.lastrowid
+                recent_index.insert(0, {
+                    "id": new_id,
+                    "title": title,
+                    "title_l": title_l,
+                    "tokens": toks,
+                    "source_url": link,
+                    "source_claim": desc,
+                    "sources": incoming_sources,
+                    "urls": {s["url"] for s in incoming_sources if s.get("url")},
+                    "outlets_l": {s["outlet"].lower() for s in incoming_sources if s.get("outlet")},
+                    "priority_rank": priority_rank,
+                    "is_breaking": is_breaking,
+                    "status": "suggested",
+                })
+                items_added += 1
             conn.commit()
-            record_scan_run(success=True, items_found=len(live_news), items_added=items_added, message=f"Discovered {len(live_news)} stories from news feeds.", db_path=db_path)
+            record_scan_run(
+                success=True,
+                items_found=len(live_news),
+                items_added=items_added,
+                message=f"Discovered {len(live_news)} stories ({items_added} new, {items_merged} merged with extra sources).",
+                db_path=db_path,
+            )
         finally:
             conn.close()
     except Exception as ex:
@@ -4742,6 +4924,14 @@ def get_weekly_plan(db_path: str = DB_PATH) -> List[Dict[str, Any]]:
                 d["outlet"] = infer_outlet_name(d.get("source_url", ""), d.get("fit_reason", ""))
             if not d.get("published_time"):
                 d["published_time"] = d.get("created_at", "Today")
+            parsed_sources = _parse_sources_json(
+                d.get("sources_json"),
+                d.get("outlet") or "",
+                d.get("source_url") or "",
+                d.get("title") or "",
+            )
+            d["sources"] = parsed_sources
+            d["source_count"] = len(parsed_sources)
             title_l = (d.get("title") or "").lower().strip()
             if title_l in pkg_titles_lower:
                 d["covered_package_id"] = pkg_titles_lower[title_l]

@@ -2754,6 +2754,18 @@
     const clusters = [];
     for (const raw of items) {
       const tokens = tokenizeIdeaHeadline(raw.title);
+      const rawSources = Array.isArray(raw.sources) && raw.sources.length > 0
+        ? raw.sources.map((s) => ({
+            outlet: s.outlet || raw.outlet || "Verified Source",
+            url: s.url || raw.source_url || "",
+            title: s.title || raw.title || "",
+          }))
+        : [{
+            outlet: raw.outlet || "Verified Source",
+            url: raw.source_url || "",
+            title: raw.title || "",
+          }];
+
       let matched = null;
       if (tokens.size >= 3) {
         for (const c of clusters) {
@@ -2768,14 +2780,12 @@
         }
       }
       if (matched) {
-        const outletName = raw.outlet || "Verified Source";
-        if (!matched._clusterSources.some((s) => s.outlet === outletName)) {
-          matched._clusterSources.push({
-            outlet: outletName,
-            url: raw.source_url || "",
-            title: raw.title || "",
-          });
-        }
+        rawSources.forEach((rs) => {
+          const dup = matched._clusterSources.some(
+            (s) => (rs.url && s.url === rs.url) || s.outlet.toLowerCase() === rs.outlet.toLowerCase()
+          );
+          if (!dup) matched._clusterSources.push(rs);
+        });
         matched._clusterCount = matched._clusterSources.length;
         if ((raw.priority_rank || 2) < (matched.priority_rank || 2)) {
           matched.priority_rank = raw.priority_rank;
@@ -2785,12 +2795,8 @@
         clusters.push({
           ...raw,
           _tokens: tokens,
-          _clusterCount: 1,
-          _clusterSources: [{
-            outlet: raw.outlet || "Verified Source",
-            url: raw.source_url || "",
-            title: raw.title || "",
-          }],
+          _clusterCount: rawSources.length,
+          _clusterSources: rawSources,
         });
       }
     }
