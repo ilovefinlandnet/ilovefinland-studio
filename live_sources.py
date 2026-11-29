@@ -784,30 +784,116 @@ def _translate_finnish_headline_to_english(finnish_title: str) -> str:
     return finnish_title
 
 
-def fetch_live_finnish_news(max_items: int = 100, timeout: float = 2.5) -> List[Dict[str, Any]]:
-    """Fetch live Finnish breaking news and curated hot international topics with fast parallel caching."""
+def _dedupe_and_merge_news_items(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Group duplicate stories reported by multiple news companies into ONE enriched suggestion."""
+    stop = {
+        "the", "and", "for", "with", "from", "that", "this", "into", "over", "after", "about",
+        "have", "will", "says", "said", "more", "than", "your", "their", "what", "when", "where",
+        "finland", "finnish", "helsinki", "news", "report", "new", "year", "years", "first", "how",
+        "suomi", "suomen", "helsingin", "poliisi", "uutiset", "nyt", "myös", "sekä", "että", "mutta",
+    }
+
+    def _tokens(text: str) -> set:
+        words = re.sub(r"[^a-z0-9äöå\s]", " ", (text or "").lower()).split()
+        return {w for w in words if len(w) >= 3 and w not in stop}
+
+    clusters: List[Dict[str, Any]] = []
+    for raw in items:
+        toks = _tokens(raw.get("title", ""))
+        matched = None
+        if len(toks) >= 3:
+            for c in clusters:
+                ctoks = c["_toks"]
+                if len(ctoks) < 3:
+                    continue
+                inter = len(toks & ctoks)
+                union = len(toks | ctoks)
+                if inter >= 2 and union > 0 and (inter / union) >= 0.45:
+                    matched = c
+                    break
+
+        if matched is not None:
+            outlet = raw.get("outlet", "Verified Source")
+            link = raw.get("link", "")
+            if outlet not in matched["_outlets"]:
+                matched["_outlets"].append(outlet)
+            if link and link not in matched["_links"]:
+                matched["_links"].append(link)
+            extra_desc = (raw.get("description") or "").strip()
+            if extra_desc and extra_desc not in (matched.get("source_claim") or ""):
+                matched["source_claim"] = f"{matched.get('source_claim', '')} | {outlet}: {extra_desc}"[:900]
+            # Prefer English outlet title as canonical headline when available
+            if raw.get("outlet", "").endswith("(English)") and not matched.get("_primary_en"):
+                matched["title"] = raw.get("title", matched["title"])
+                matched["link"] = link or matched["link"]
+                matched["_primary_en"] = True
+        else:
+            entry = dict(raw)
+            entry["_toks"] = toks
+            entry["_outlets"] = [raw.get("outlet", "Verified Source")]
+            entry["_links"] = [raw.get("link", "")] if raw.get("link") else []
+            entry["_primary_en"] = raw.get("outlet", "").endswith("(English)")
+            clusters.append(entry)
+
+    merged: List[Dict[str, Any]] = []
+    for c in clusters:
+        outlets = c.pop("_outlets", [])
+        links = c.pop("_links", [])
+        c.pop("_toks", None)
+        c.pop("_primary_en", None)
+        if len(outlets) > 1:
+            c["outlet"] = ", ".join(outlets[:3]) + (f" +{len(outlets) - 3}" if len(outlets) > 3 else "")
+            c["all_sources"] = links
+            c["source_count"] = len(outlets)
+        else:
+            c["all_sources"] = links
+            c["source_count"] = 1
+        merged.append(c)
+    return merged
+
+
+def fetch_live_finnish_news(max_items: int = 120, timeout: float = 2.5) -> List[Dict[str, Any]]:
+    """Fetch live Finnish breaking news across 12+ Finnish & Nordic news companies in parallel, then merge duplicates into 1 enriched suggestion."""
     import xml.etree.ElementTree as ET
     from concurrent.futures import ThreadPoolExecutor
 
     items: List[Dict[str, Any]] = []
 
+    # 12+ Finnish & Nordic news companies + international context (strictly $0 public RSS)
     feed_targets = [
+        # National English & Public Broadcaster
         (YLE_RSS_URL, "Yle News (English)", "Finnish News", False),
-        (HELSINKI_TIMES_RSS, "Helsinki Times", "Finnish News", False),
-        ("https://www.is.fi/rss/tuoreimmat.xml", "IS Tuoreimmat (Breaking Live)", "Finnish News", False),
-        ("https://www.is.fi/rss/kotimaa.xml", "IS Kotimaa (Emergency Wire)", "Finnish News", False),
-        ("https://yle.fi/rss/t/18-34837/fi", "Yle Kotimaa (Domestic Wire)", "Finnish News", False),
+        ("https://yle.fi/rss/t/18-34837/fi", "Yle Kotimaa", "Finnish News", False),
+        (HELSINKI_TIMES_RSS, "Helsinki Times (English)", "Finnish News", False),
+        (GOOD_NEWS_FINLAND_RSS, "Good News from Finland (English)", "Finland Guide", False),
+        # Major Finnish Dailies & Breaking Wires
+        ("https://www.hs.fi/rss/tuoreimmat.xml", "Helsingin Sanomat", "Finnish News", False),
+        ("https://www.hs.fi/rss/kotimaa.xml", "Helsingin Sanomat Kotimaa", "Finnish News", False),
+        ("https://www.is.fi/rss/tuoreimmat.xml", "Ilta-Sanomat", "Finnish News", False),
+        ("https://www.is.fi/rss/kotimaa.xml", "Ilta-Sanomat Kotimaa", "Finnish News", False),
+        ("https://www.iltalehti.fi/rss/uutiset.xml", "Iltalehti", "Finnish News", False),
+        ("https://www.mtvuutiset.fi/api/feed/rss/uutiset_kotimaa", "MTV Uutiset", "Finnish News", False),
+        # Business, Tech & Innovation
+        ("https://feeds.kauppalehti.fi/rss/main", "Kauppalehti", "Business & Economy", False),
+        ("https://www.tekniikkatalous.fi/api/feed/v2/rss/tt", "Tekniikka & Talous", "Tech & Innovation", False),
+        # Regional Finland (Tampere, Turku, Oulu / Lapland)
+        ("https://www.aamulehti.fi/rss/tuoreimmat.xml", "Aamulehti (Tampere)", "Finnish News", False),
+        ("https://www.ts.fi/rss.xml", "Turun Sanomat (Turku)", "Finnish News", False),
+        ("https://www.kaleva.fi/feedit/rss/managed-listing/tuoreimmat/", "Kaleva (Oulu & North)", "Finnish News", False),
+        # International Context
         ("https://feeds.bbci.co.uk/news/world/rss.xml", "BBC News (World)", "International", True),
         ("https://feeds.bbci.co.uk/news/technology/rss.xml", "BBC Tech / Global", "International", True),
     ]
 
-    for feed_url, outlet, category, is_intl in feed_targets:
+    def _fetch_one_feed(target):
+        feed_url, outlet, category, is_intl = target
+        feed_items: List[Dict[str, Any]] = []
         try:
-            feed_timeout = 1.5 if is_intl else timeout
+            feed_timeout = 1.8 if is_intl else timeout
             status, body = _http_get(feed_url, timeout=feed_timeout)
             if status == 200 and body:
                 root = ET.fromstring(body)
-                max_feed = 12 if not is_intl else 6
+                max_feed = 10 if not is_intl else 5
                 for it in root.findall("./channel/item")[:max_feed]:
                     title = it.find("title").text if it.find("title") is not None else ""
                     clean_title = re.sub(r"<[^>]+>", "", title).strip()
@@ -817,15 +903,21 @@ def fetch_live_finnish_news(max_items: int = 100, timeout: float = 2.5) -> List[
                     clean_desc = re.sub(r"<[^>]+>", "", desc).strip()
                     if not clean_title or len(clean_title) < 14:
                         continue
-
                     if is_intl and len(clean_desc) < 25:
                         continue
 
                     region = None
-                    if "Helsinki" in feed_url or "Helsinki" in outlet or "helsinki" in clean_title.lower() or "helsingin" in clean_title.lower():
+                    low_t = clean_title.lower()
+                    if "helsinki" in feed_url.lower() or "helsinki" in low_t or "helsingin" in low_t:
                         region = "Helsinki"
+                    elif "tampere" in outlet.lower() or "tampere" in low_t:
+                        region = "Tampere"
+                    elif "turku" in outlet.lower() or "turku" in low_t or "turun" in low_t:
+                        region = "Turku"
+                    elif "oulu" in outlet.lower() or "oulu" in low_t or "lapland" in low_t or "lappi" in low_t or "rovaniemi" in low_t:
+                        region = "Lapland & North"
 
-                    items.append({
+                    feed_items.append({
                         "title": clean_title,
                         "raw_title": clean_title,
                         "link": link.strip(),
@@ -836,21 +928,27 @@ def fetch_live_finnish_news(max_items: int = 100, timeout: float = 2.5) -> List[
                         "category": "International" if is_intl else category,
                         "region": region,
                         "is_verified": True,
-                        "needs_translation": not is_intl and not outlet.endswith("(English)")
+                        "needs_translation": not is_intl and "(English)" not in outlet,
                     })
         except Exception:
-            continue
+            pass
+        return feed_items
 
-    # Fast parallel translation for Finnish items needing translation (up to 8 newest)
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        for batch in pool.map(_fetch_one_feed, feed_targets):
+            if batch:
+                items.extend(batch)
+
+    # Fast parallel translation for Finnish items needing translation (up to 18 newest)
     untranslated = [i for i in items if i.get("needs_translation") and i["raw_title"] not in _TRANSLATION_CACHE]
     if untranslated:
-        to_translate = untranslated[:8]
-        with ThreadPoolExecutor(max_workers=5) as pool:
+        to_translate = untranslated[:18]
+        with ThreadPoolExecutor(max_workers=8) as pool:
             futures = {pool.submit(_translate_finnish_headline_to_english, item["raw_title"]): item for item in to_translate}
             for fut in futures:
                 try:
                     item = futures[fut]
-                    res_trans = fut.result(timeout=2.0)
+                    res_trans = fut.result(timeout=2.2)
                     if res_trans and res_trans != item["raw_title"]:
                         item["title"] = res_trans
                         item["source_claim"] = f"Finnish original: {item['raw_title']}. {item['description']}"
@@ -864,6 +962,9 @@ def fetch_live_finnish_news(max_items: int = 100, timeout: float = 2.5) -> List[
             if trans and trans != item["raw_title"]:
                 item["title"] = trans
                 item["source_claim"] = f"Finnish original: {item['raw_title']}. {item['description']}"
+
+    # Merge duplicate stories reported by multiple news companies into ONE enriched suggestion
+    items = _dedupe_and_merge_news_items(items)
 
     # Merge with curated editorial pool to guarantee a rich selection
     seen_titles = {i["title"].lower().strip() for i in items}

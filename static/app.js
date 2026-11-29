@@ -3357,10 +3357,28 @@
     if (!modal) return;
     modal.classList.remove("hidden");
     if ($("new-article-topic")) $("new-article-topic").value = idea.title || "";
+    const clusterSources = (idea._clusterSources || []).filter((s) => s && s.url);
+    const allUrls = Array.from(
+      new Set([
+        ...(idea.source_url ? [idea.source_url] : []),
+        ...clusterSources.map((s) => s.url),
+      ])
+    );
+    const allOutlets = Array.from(
+      new Set([
+        ...(idea.outlet ? [idea.outlet] : []),
+        ...clusterSources.map((s) => s.outlet).filter(Boolean),
+      ])
+    );
     if ($("new-article-instructions")) {
-      $("new-article-instructions").value = idea.angle || "";
+      const baseAngle = idea.angle || "";
+      const multiNote =
+        allOutlets.length > 1
+          ? `\n\nSynthesize facts across all ${allOutlets.length} covering sources: ${allOutlets.join(", ")}.`
+          : "";
+      $("new-article-instructions").value = `${baseAngle}${multiNote}`.trim();
     }
-    if ($("new-article-references")) $("new-article-references").value = idea.source_url || "";
+    if ($("new-article-references")) $("new-article-references").value = allUrls.join("\n");
     if ($("new-article-section") && idea.section) $("new-article-section").value = idea.section;
     if ($("new-article-category") && idea.category) $("new-article-category").value = idea.category;
     if ($("new-article-language")) $("new-article-language").value = "English";
