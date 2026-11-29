@@ -984,6 +984,150 @@ def fetch_live_finnish_news(max_items: int = 120, timeout: float = 2.5) -> List[
     return items[:max_items]
 
 
+def fetch_live_finnish_events(max_items: int = 24, timeout: float = 3.0) -> List[Dict[str, Any]]:
+    """Fetch real upcoming public events from official free ($0) Finnish Linked Events APIs (Helsinki, Tampere, Turku)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    api_targets = [
+        (
+            "https://api.hel.fi/linkedevents/v1/event/?start=now&end=today%2B30d&sort=start_time&include=location&page_size=25&event_status=EventScheduled",
+            "City of Helsinki Events",
+            "Helsinki",
+            "https://tapahtumat.hel.fi/en/events/",
+        ),
+        (
+            "https://api.tampere.fi/linkedevents/v1/event/?start=now&end=today%2B30d&sort=start_time&include=location&page_size=12&event_status=EventScheduled",
+            "City of Tampere Events",
+            "Tampere",
+            "https://tapahtumat.tampere.fi/en/events/",
+        ),
+        (
+            "https://linkedevents.turku.fi/v1/event/?start=now&end=today%2B30d&sort=start_time&include=location&page_size=12&event_status=EventScheduled",
+            "City of Turku Events",
+            "Turku",
+            "https://kalenteri.turku.fi/en/events/",
+        ),
+    ]
+
+    def _pick_lang(obj: Any) -> str:
+        if not isinstance(obj, dict):
+            return ""
+        return (obj.get("en") or obj.get("fi") or obj.get("sv") or "").strip()
+
+    def _fmt_event_date(iso_str: str) -> str:
+        if not iso_str:
+            return "Upcoming"
+        try:
+            dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+            return dt.strftime("%d %b %Y")
+        except Exception:
+            return iso_str[:10]
+
+    def _fetch_city(target):
+        url, outlet, city, fallback_base = target
+        out: List[Dict[str, Any]] = []
+        try:
+            status, body = _http_get(url, timeout=timeout)
+            if status != 200 or not body:
+                return out
+            payload = json.loads(body)
+            data = payload.get("data") or []
+            seen_names = set()
+            for ev in data:
+                if not isinstance(ev, dict):
+                    continue
+                name_obj = ev.get("name") or {}
+                title_en = (name_obj.get("en") or "").strip()
+                title_fi = (name_obj.get("fi") or "").strip()
+                title = title_en or title_fi
+                if not title or len(title) < 10:
+                    continue
+                low_key = title.lower()
+                if low_key in seen_names:
+                    continue
+                seen_names.add(low_key)
+
+                short_desc = _pick_lang(ev.get("short_description")) or _pick_lang(ev.get("description"))
+                short_desc = re.sub(r"<[^>]+>", " ", short_desc)
+                short_desc = re.sub(r"\s+", " ", short_desc).strip()
+                if len(short_desc) > 260:
+                    short_desc = short_desc[:257].rsplit(" ", 1)[0] + "…"
+
+                start_raw = ev.get("start_time") or ""
+                end_raw = ev.get("end_time") or ""
+                date_label = _fmt_event_date(start_raw)
+                if end_raw and end_raw[:10] != start_raw[:10]:
+                    date_label = f"{date_label} – {_fmt_event_date(end_raw)}"
+
+                loc = ev.get("location") if isinstance(ev.get("location"), dict) else {}
+                venue = _pick_lang(loc.get("name")) if loc else ""
+
+                offers = ev.get("offers") if isinstance(ev.get("offers"), list) else []
+                is_free = any(isinstance(o, dict) and o.get("is_free") is True for o in offers)
+                price_tag = "Free Entry" if is_free else "Tickets / Info"
+
+                images = ev.get("images") if isinstance(ev.get("images"), list) else []
+                img_url = ""
+                for im in images:
+                    if isinstance(im, dict) and str(im.get("url") or "").startswith("http"):
+                        img_url = str(im["url"]).strip()
+                        break
+
+                info_url = _pick_lang(ev.get("info_url"))
+                ev_id = str(ev.get("id") or "").strip()
+                link = info_url if info_url.startswith("http") else (f"{fallback_base}{ev_id}" if ev_id else fallback_base)
+
+                meta_bits = [b for b in [date_label, venue or city, price_tag] if b]
+                meta_prefix = " · ".join(meta_bits)
+                angle_text = f"{meta_prefix}. {short_desc}" if short_desc else f"{meta_prefix} — official upcoming event in {city}, Finland."
+                claim_text = angle_text + (f" Official Photo: {img_url}" if img_url else "")
+
+                out.append({
+                    "title": f"{title} ({city})" if city.lower() not in title.lower() else title,
+                    "raw_title": title,
+                    "link": link,
+                    "pub_date": start_raw[:10] or "Upcoming",
+                    "description": angle_text,
+                    "source_claim": claim_text,
+                    "outlet": outlet,
+                    "section": "Events",
+                    "category": "Events",
+                    "region": city,
+                    "priority_rank": 1 if (title_en and img_url) else 2,
+                    "is_verified": True,
+                    "image_url": img_url,
+                    "needs_translation": not bool(title_en),
+                })
+                if len(out) >= (12 if city == "Helsinki" else 6):
+                    break
+        except Exception:
+            pass
+        return out
+
+    events: List[Dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for batch in pool.map(_fetch_city, api_targets):
+            if batch:
+                events.extend(batch)
+
+    # Translate any Finnish-only event titles in parallel (up to 8)
+    untranslated = [e for e in events if e.get("needs_translation") and e["raw_title"] not in _TRANSLATION_CACHE]
+    if untranslated:
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            futs = {pool.submit(_translate_finnish_headline_to_english, ev["raw_title"]): ev for ev in untranslated[:8]}
+            for fut in futs:
+                try:
+                    ev = futs[fut]
+                    tr = fut.result(timeout=2.0)
+                    if tr and tr != ev["raw_title"]:
+                        city = ev.get("region", "Finland")
+                        ev["title"] = f"{tr} ({city})" if city.lower() not in tr.lower() else tr
+                except Exception:
+                    pass
+
+    return events[:max_items]
+
+
 
 if __name__ == "__main__":
     import sys

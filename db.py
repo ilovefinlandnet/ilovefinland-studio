@@ -4646,7 +4646,12 @@ def sync_live_news_plan_ideas(db_path: str = DB_PATH) -> None:
     try:
         import live_sources
         import editorial_engine
-        live_news = live_sources.fetch_live_finnish_news(max_items=100)
+        live_news = live_sources.fetch_live_finnish_news(max_items=100) or []
+        try:
+            live_events = live_sources.fetch_live_finnish_events(max_items=24) or []
+        except Exception:
+            live_events = []
+        live_news = live_events + live_news
         if not live_news:
             return
         conn = get_connection(db_path)
