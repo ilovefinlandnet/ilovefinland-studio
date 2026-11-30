@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=149.0" />
+  <link rel="stylesheet" href="/styles.css?v=150.0" />
   <link rel="stylesheet" href="/reel-studio.css?v=55.0" />
   <link rel="stylesheet" href="/finnish-lab.css?v=126.0" />
   <link rel="icon" type="image/png" href="/assets/ilf-heart.png" />
@@ -204,6 +204,19 @@
           <svg class="lucide" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
           <span>Brand &amp; Settings</span>
         </button>
+
+        <button type="button" id="btn-open-cmdk" class="sidebar-cmdk-btn" title="Quick Jump &amp; Actions (⌘K)">
+          <span>Quick Jump…</span>
+          <span class="sidebar-cmdk-kbd">⌘K</span>
+        </button>
+
+        <div id="sidebar-pg-status" class="sidebar-pg-pill" title="Neon Postgres Cloud Sync Status">
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <span id="sidebar-pg-dot" class="sidebar-pg-dot"></span>
+            <span id="sidebar-pg-text">Cloud DB Synced</span>
+          </span>
+          <span style="font-size:0.62rem;color:#64748B;">$0</span>
+        </div>
 
         <div class="sidebar-session-row">
           <span class="sidebar-session-dot" title="Authenticated / Online"></span>
@@ -1820,7 +1833,10 @@
                           <span>Reset</span>
                         </button>
                       </div>
-                      <span style="font-size:0.66rem;color:#64748B;letter-spacing:0.01em;">Drag photo to frame</span>
+                      <div class="pro-stage-toolbar-group">
+                        <span style="font-size:0.66rem;color:#64748B;letter-spacing:0.01em;">Drag photo</span>
+                        <button type="button" id="btn-d1-fullscreen" class="pro-icon-btn" title="Fullscreen Canvas Preview" style="padding:0 6px;">⤢</button>
+                      </div>
                     </div>
 
                     <div class="static-canvas-views canvas-safe-zone-wrap" style="position:relative;">
@@ -2214,6 +2230,7 @@
                         <button type="button" id="btn-carousel-move-right" class="pro-icon-btn" title="Swap slide right" style="padding:0 5px;">▶</button>
                         <button type="button" id="btn-carousel-copy-next" class="pro-icon-btn" title="Copy style &amp; background to next slide" style="padding:0 6px;font-size:0.68rem;white-space:nowrap;">Copy→Next</button>
                         <button type="button" id="btn-toggle-d2-safezone" class="pro-icon-btn" title="Toggle Safe-Zone Guide" style="padding:0 6px;font-size:0.68rem;white-space:nowrap;">Guides</button>
+                        <button type="button" id="btn-d2-fullscreen" class="pro-icon-btn" title="Fullscreen Slide Preview" style="padding:0 5px;">⤢</button>
                       </div>
                     </div>
 
@@ -3459,8 +3476,20 @@
   </div>
 
   <script src="/reel-player.js?v=55.0"></script>
+  <!-- v150.0 Cmd+K Quick Command Palette & Fullscreen Canvas Lightbox -->
+  <div id="cmdk-backdrop" class="cmdk-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick Command Palette">
+    <div class="cmdk-modal" onclick="event.stopPropagation()">
+      <input type="text" id="cmdk-input" class="cmdk-input" placeholder="Jump to workspace or action (Dashboard, Social, Reels, Finnish Lab, New Article)…" autocomplete="off" />
+      <div id="cmdk-list" class="cmdk-list"></div>
+    </div>
+  </div>
+  <div id="pro-lightbox-backdrop" class="pro-lightbox-backdrop hidden" role="dialog" aria-modal="true">
+    <img id="pro-lightbox-img" class="pro-lightbox-img" src="" alt="Fullscreen Preview" />
+    <div style="margin-top:12px;font-size:0.75rem;color:#94A3B8;">Click anywhere or press Esc to close</div>
+  </div>
+
   <script src="/reel-studio.js?v=146.0"></script>
-  <script src="/app.js?v=148.0"></script>
+  <script src="/app.js?v=150.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

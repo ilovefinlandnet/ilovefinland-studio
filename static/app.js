@@ -11058,6 +11058,104 @@ ${content}`;
 
     initArticleSubNav();
 
+    // v150.0 Full-Studio Polish: Live Cloud DB Status, Fullscreen Canvas Lightbox & Cmd+K Command Palette
+    (function initV150DesktopPolish() {
+      // 1. Live Neon Postgres status pill in sidebar
+      fetch("/api/health")
+        .then((r) => r.json())
+        .then((h) => {
+          const dot = $("sidebar-pg-dot");
+          const txt = $("sidebar-pg-text");
+          if (!dot || !txt) return;
+          const pg = h?.pg_sync || {};
+          if (pg.enabled && pg.connected) {
+            dot.style.background = "#10B981";
+            txt.textContent = "Cloud DB Synced";
+          } else {
+            dot.style.background = "#F59E0B";
+            txt.textContent = "Local SQLite";
+          }
+        })
+        .catch(() => {});
+
+      // 2. Fullscreen Canvas Preview Lightbox (Single Post & 6-Slide Carousel)
+      const openLightbox = (canvasId) => {
+        const cvs = $(canvasId);
+        const bg = $("pro-lightbox-backdrop");
+        const img = $("pro-lightbox-img");
+        if (!cvs || !bg || !img) return;
+        try {
+          img.src = cvs.toDataURL("image/jpeg", 0.94);
+          bg.classList.remove("hidden");
+        } catch (_) {}
+      };
+      $("btn-d1-fullscreen")?.addEventListener("click", () => {
+        const activeCol = document.querySelector("#design-1-workspace .format-col.active-format canvas");
+        openLightbox(activeCol?.id || "static-post-canvas");
+      });
+      $("btn-d2-fullscreen")?.addEventListener("click", () => openLightbox("carousel-canvas"));
+      $("pro-lightbox-backdrop")?.addEventListener("click", () => $("pro-lightbox-backdrop")?.classList.add("hidden"));
+
+      // 3. Cmd+K / Ctrl+K Quick Command Palette
+      const backdrop = $("cmdk-backdrop");
+      const input = $("cmdk-input");
+      const list = $("cmdk-list");
+      const commands = [
+        { label: "Dashboard (Projects)", hint: "Workspace", run: () => switchView("projects") },
+        { label: "Article Suggestions (Live News & Events)", hint: "Workspace", run: () => switchView("ideas") },
+        { label: "WordPress Article Editor", hint: "Editor", run: () => { switchView("review"); $("tab-btn-article")?.click(); } },
+        { label: "Social Post & 6-Slide Carousel", hint: "Editor", run: () => { switchView("review"); $("tab-btn-ig")?.click(); } },
+        { label: "Reels Studio (9:16 Video)", hint: "Workspace", run: () => switchView("reel-studio") },
+        { label: "Finnish Lab (A1–A2 Study & Classroom Live)", hint: "Workspace", run: () => switchView("finnish-lab") },
+        { label: "New Article & Social Post", hint: "Action", run: () => switchView("assignments") },
+        { label: "Brand & Settings", hint: "Tools", run: () => switchView("connections") },
+        { label: "Fullscreen Social Post Preview", hint: "View", run: () => openLightbox("static-post-canvas") },
+      ];
+      const renderCmdk = (q = "") => {
+        if (!list) return;
+        const ql = q.trim().toLowerCase();
+        const matches = commands.filter((c) => !ql || c.label.toLowerCase().includes(ql) || c.hint.toLowerCase().includes(ql));
+        list.innerHTML = matches.map((c, idx) => `
+          <button type="button" class="cmdk-item${idx === 0 ? " active" : ""}" data-cmd-idx="${idx}">
+            <span>${c.label}</span>
+            <span class="cmdk-item-hint">${c.hint}</span>
+          </button>
+        `).join("") || `<div style="padding:14px;text-align:center;color:#64748B;font-size:0.8rem;">No matching commands</div>`;
+        list.querySelectorAll(".cmdk-item").forEach((el) => {
+          el.addEventListener("click", () => {
+            const cmd = matches[parseInt(el.dataset.cmdIdx, 10)];
+            backdrop?.classList.add("hidden");
+            if (cmd) cmd.run();
+          });
+        });
+      };
+      const openCmdk = () => {
+        if (!backdrop) return;
+        backdrop.classList.remove("hidden");
+        if (input) { input.value = ""; input.focus(); }
+        renderCmdk("");
+      };
+      $("btn-open-cmdk")?.addEventListener("click", openCmdk);
+      backdrop?.addEventListener("click", () => backdrop.classList.add("hidden"));
+      input?.addEventListener("input", () => renderCmdk(input.value));
+      input?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          list?.querySelector(".cmdk-item")?.click();
+        }
+      });
+      window.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          if (backdrop?.classList.contains("hidden")) openCmdk();
+          else backdrop?.classList.add("hidden");
+        } else if (e.key === "Escape") {
+          backdrop?.classList.add("hidden");
+          $("pro-lightbox-backdrop")?.classList.add("hidden");
+        }
+      });
+    })();
+
     checkAuth();
   });
 })();

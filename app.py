@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "149.0",
+                    "app_version": "150.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -1001,6 +1001,25 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             if os.path.isfile(local_upload):
                 self._send_file(local_upload)
                 return
+            # v150.0 Zero-404 graceful fallback for missing legacy/brand upload images
+            if rel_sub.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+                try:
+                    import brand_bg_generator
+                    from pathlib import Path as _Path
+                    style_id = "nordic-navy"
+                    for st in ("arctic-blue", "midnight-slate", "breaking-navy", "nordic-navy"):
+                        if st.replace("-", "_") in rel_sub.lower():
+                            style_id = st
+                            break
+                    u_dir = _Path(resolve_uploads_dir())
+                    s_dir = _Path(STATIC_DIR) / "assets" / "uploads"
+                    bg = brand_bg_generator.get_or_create_brand_background(style_id, u_dir, s_dir, topic="ILoveFinland")
+                    fb_file = u_dir / os.path.basename(bg["url"])
+                    if fb_file.is_file():
+                        self._send_file(str(fb_file))
+                        return
+                except Exception:
+                    pass
             self.send_error(HTTPStatus.NOT_FOUND, "Upload Not Found")
             return
 
