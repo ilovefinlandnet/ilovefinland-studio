@@ -474,6 +474,15 @@
           }
           this.setAudioTrack("voiceover", res.url, res.filename || "AI Studio Voiceover.mp3");
 
+          // v145.0 Smart Audio Ducking: auto-lower background music when narrator voiceover is attached
+          if (document.getElementById("chk-reel-music-duck")?.checked && this.project?.audio_tracks?.music) {
+            this.project.audio_tracks.music.volume = 0.28;
+            const volSlider = document.getElementById("slider-music-vol");
+            const volLabel = document.getElementById("val-music-vol");
+            if (volSlider) volSlider.value = "28";
+            if (volLabel) volLabel.textContent = "28%";
+          }
+
           // v143.0 Auto-Synced Captions (CapCut style, $0) when checkbox is checked
           const autoCap = document.getElementById("chk-reel-auto-captions")?.checked;
           if (autoCap && script) {
@@ -611,6 +620,29 @@
           if (stateEl) { stateEl.textContent = "ON"; stateEl.style.color = "#38BDF8"; }
         } else {
           const isHidden = guide.classList.toggle("hidden");
+          if (stateEl) {
+            stateEl.textContent = isHidden ? "OFF" : "ON";
+            stateEl.style.color = isHidden ? "#94A3B8" : "#38BDF8";
+          }
+        }
+      });
+
+      // v145.0 Top Nordic Progress Bar Overlay Toggle
+      document.getElementById("btn-reel-progress-toggle")?.addEventListener("click", () => {
+        const stage = document.getElementById("reel-preview-canvas")?.parentElement || document.querySelector(".reel-canvas-wrap");
+        if (!stage) return;
+        let bar = document.getElementById("reel-top-progress-bar");
+        const stateEl = document.getElementById("reel-progress-state");
+        if (!bar) {
+          stage.style.position = "relative";
+          bar = document.createElement("div");
+          bar.id = "reel-top-progress-bar";
+          bar.style.cssText = "position:absolute;top:0;left:0;right:0;height:4px;background:rgba(255,255,255,0.16);z-index:14;pointer-events:none;border-radius:12px 12px 0 0;overflow:hidden;";
+          bar.innerHTML = `<div style="width:45%;height:100%;background:linear-gradient(90deg,#029CD8,#38BDF8);box-shadow:0 0 8px rgba(56,189,248,0.8);"></div>`;
+          stage.appendChild(bar);
+          if (stateEl) { stateEl.textContent = "ON"; stateEl.style.color = "#38BDF8"; }
+        } else {
+          const isHidden = bar.classList.toggle("hidden");
           if (stateEl) {
             stateEl.textContent = isHidden ? "OFF" : "ON";
             stateEl.style.color = isHidden ? "#94A3B8" : "#38BDF8";

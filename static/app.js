@@ -1536,6 +1536,27 @@
     const curFilter = (ig.photo_filter || "original").toLowerCase();
     document.querySelectorAll("#static-filter-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.filter === curFilter));
     if ($("static-edit-stamp")) $("static-edit-stamp").value = ig.location_date_stamp || "";
+    const curFont = (ig.font_family || "sans").toLowerCase();
+    document.querySelectorAll("#static-font-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.font === curFont));
+    const curCase = (ig.text_case || "normal").toLowerCase();
+    document.querySelectorAll("#static-case-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.case === curCase));
+    const curBStyle = (ig.badge_style || "blue").toLowerCase();
+    document.querySelectorAll("#static-badge-style-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.bstyle === curBStyle));
+    const curAccent = (ig.accent_bar || "none").toLowerCase();
+    document.querySelectorAll("#static-accent-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.accent === curAccent));
+    const curTint = (ig.scrim_tint || "navy").toLowerCase();
+    document.querySelectorAll("#static-scrim-tint-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.tint === curTint));
+    const curLPos = (ig.logo_pos || "tl").toLowerCase();
+    document.querySelectorAll("#static-logo-pos-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.lpos === curLPos));
+    const curYOff = Number(ig.text_y_offset || 0);
+    if ($("static-edit-yoffset")) $("static-edit-yoffset").value = curYOff;
+    if ($("static-yoffset-val")) $("static-yoffset-val").textContent = String(curYOff);
+    const setLr = (id, valId, v, suf) => { if ($(id)) $(id).value = v; if ($(valId)) $(valId).textContent = `${v}${suf}`; };
+    setLr("photo-brightness-range", "photo-brightness-val", ig.photo_brightness != null ? ig.photo_brightness : 100, "%");
+    setLr("photo-contrast-range", "photo-contrast-val", ig.photo_contrast != null ? ig.photo_contrast : 100, "%");
+    setLr("photo-saturation-range", "photo-saturation-val", ig.photo_saturation != null ? ig.photo_saturation : 100, "%");
+    setLr("photo-blur-range", "photo-blur-val", ig.photo_blur != null ? ig.photo_blur : 0, "px");
+    if ($("chk-static-credit-stamp")) $("chk-static-credit-stamp").checked = Boolean(ig.show_credit_stamp);
     if ($("static-edit-fontsize")) $("static-edit-fontsize").value = curFs;
     if ($("static-line2-size-val")) $("static-line2-size-val").textContent = `${curFs}px`;
     if ($("static-edit-caption")) $("static-edit-caption").value = capText;
@@ -2009,38 +2030,57 @@
         const drawY = ((h - drawH) / 2) - (shiftY * maxShiftY);
 
         const filterMap = {
-          original: "none",
-          crisp: "contrast(1.12) saturate(1.08) brightness(1.03)",
-          warm: "sepia(0.18) saturate(1.22) contrast(1.05)",
-          bw: "grayscale(1) contrast(1.16)",
+          original: "",
+          crisp: "contrast(1.10) saturate(1.08) brightness(1.03)",
+          warm: "sepia(0.18) saturate(1.20) contrast(1.04)",
+          bw: "grayscale(1) contrast(1.15)",
         };
-        const activeFilter = filterMap[(ig.photo_filter || "original").toLowerCase()] || "none";
+        const basePreset = filterMap[(ig.photo_filter || "original").toLowerCase()] || "";
+        const bri = Number(ig.photo_brightness != null ? ig.photo_brightness : 100);
+        const con = Number(ig.photo_contrast != null ? ig.photo_contrast : 100);
+        const sat = Number(ig.photo_saturation != null ? ig.photo_saturation : 100);
+        const blr = Number(ig.photo_blur != null ? ig.photo_blur : 0);
+        const parts = [];
+        if (basePreset) parts.push(basePreset);
+        if (bri !== 100) parts.push(`brightness(${(bri / 100).toFixed(2)})`);
+        if (con !== 100) parts.push(`contrast(${(con / 100).toFixed(2)})`);
+        if (sat !== 100) parts.push(`saturate(${(sat / 100).toFixed(2)})`);
+        if (blr > 0) parts.push(`blur(${blr}px)`);
         ctx45.save();
-        ctx45.filter = activeFilter;
-        ctx45.drawImage(photoImg, drawX, drawY, drawW, drawH);
+        ctx45.filter = parts.length ? parts.join(" ") : "none";
+        if (ig.photo_flip_h) {
+          ctx45.translate(w, 0);
+          ctx45.scale(-1, 1);
+          ctx45.drawImage(photoImg, w - drawX - drawW, drawY, drawW, drawH);
+        } else {
+          ctx45.drawImage(photoImg, drawX, drawY, drawW, drawH);
+        }
         ctx45.restore();
 
-        // Twilight Navy scrim scaled by user Darkness slider (0–100%, default 75%)
+        // Scrim scaled by Darkness slider + Scrim Tint (Navy / Black / Crimson)
         const darkFactor = Math.max(0, Math.min(1, (ig.card_darkness != null ? Number(ig.card_darkness) : 75) / 75));
         const textPos = (ig.text_position || "bottom").toLowerCase();
+        const tintKey = (ig.scrim_tint || "navy").toLowerCase();
+        const tintRgb = tintKey === "black" ? "6, 8, 12" : (tintKey === "crimson" ? "58, 12, 26" : "10, 25, 47");
+        const midRgb = tintKey === "black" ? "10, 12, 18" : (tintKey === "crimson" ? "92, 18, 36" : "0, 53, 128");
         if (darkFactor > 0.01) {
           let grad;
           if (textPos === "top") {
             grad = ctx45.createLinearGradient(0, 0, 0, h * 0.65);
-            grad.addColorStop(0, `rgba(10, 25, 47, ${Math.min(0.96, 0.92 * darkFactor)})`);
-            grad.addColorStop(0.55, `rgba(0, 53, 128, ${Math.min(0.75, 0.50 * darkFactor)})`);
-            grad.addColorStop(1.0, "rgba(10, 25, 47, 0)");
+            grad.addColorStop(0, `rgba(${tintRgb}, ${Math.min(0.96, 0.92 * darkFactor)})`);
+            grad.addColorStop(0.55, `rgba(${midRgb}, ${Math.min(0.75, 0.50 * darkFactor)})`);
+            grad.addColorStop(1.0, `rgba(${tintRgb}, 0)`);
           } else if (textPos === "center") {
             grad = ctx45.createLinearGradient(0, h * 0.15, 0, h * 0.9);
-            grad.addColorStop(0, "rgba(10, 25, 47, 0)");
-            grad.addColorStop(0.5, `rgba(10, 25, 47, ${Math.min(0.88, 0.72 * darkFactor)})`);
-            grad.addColorStop(1.0, "rgba(10, 25, 47, 0)");
+            grad.addColorStop(0, `rgba(${tintRgb}, 0)`);
+            grad.addColorStop(0.5, `rgba(${tintRgb}, ${Math.min(0.88, 0.72 * darkFactor)})`);
+            grad.addColorStop(1.0, `rgba(${tintRgb}, 0)`);
           } else {
             grad = ctx45.createLinearGradient(0, h * 0.40, 0, h);
-            grad.addColorStop(0, "rgba(10, 25, 47, 0)");
-            grad.addColorStop(0.32, `rgba(0, 53, 128, ${Math.min(0.85, 0.58 * darkFactor)})`);
-            grad.addColorStop(0.68, `rgba(10, 25, 47, ${Math.min(0.96, 0.90 * darkFactor)})`);
-            grad.addColorStop(1.0, `rgba(10, 25, 47, ${Math.min(0.99, 0.98 * darkFactor)})`);
+            grad.addColorStop(0, `rgba(${tintRgb}, 0)`);
+            grad.addColorStop(0.32, `rgba(${midRgb}, ${Math.min(0.85, 0.58 * darkFactor)})`);
+            grad.addColorStop(0.68, `rgba(${tintRgb}, ${Math.min(0.96, 0.90 * darkFactor)})`);
+            grad.addColorStop(1.0, `rgba(${tintRgb}, ${Math.min(0.99, 0.98 * darkFactor)})`);
           }
           ctx45.fillStyle = grad;
           ctx45.fillRect(0, 0, w, h);
@@ -2093,20 +2133,32 @@
 
       // Draw Logo, Badges, Headlines, CTA
       const drawOverlay = (logoImg) => {
-        const logoSize = 130;
-        const logoX = safeLeft;
-        const logoY = h * 0.075;
-
-        if (logoImg) {
+        const logoPos = (ig.logo_pos || "tl").toLowerCase();
+        const logoSize = 124;
+        if (logoImg && logoPos !== "off") {
+          let logoX = safeLeft;
+          let logoY = h * 0.065;
+          if (logoPos === "tr") { logoX = w - safeLeft - logoSize; logoY = h * 0.065; }
+          else if (logoPos === "br") { logoX = w - safeLeft - logoSize; logoY = h - h * 0.065 - logoSize; }
           ctx45.save();
           ctx45.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
           ctx45.restore();
         }
 
-        // Headline Lines (supports 2 to 3 lines) + Optional Website CTA Line
-        const line1 = (ig.headline_line1 || "").trim();
-        const line2 = (ig.headline_line2 || "").trim();
-        const line3 = (ig.headline_line3 || "").trim();
+        // Headline Lines (supports 2 to 3 lines, AA/Aa case, 4 Editorial Fonts, Accent Bar, 4 Badge Styles)
+        const isUpper = (ig.text_case || "normal").toLowerCase() === "upper";
+        const fmtCase = (s) => (isUpper ? s.toUpperCase() : s);
+        const line1 = fmtCase((ig.headline_line1 || "").trim());
+        const line2 = fmtCase((ig.headline_line2 || "").trim());
+        const line3 = fmtCase((ig.headline_line3 || "").trim());
+        const fontFamKey = (ig.font_family || "sans").toLowerCase();
+        const fontStack = fontFamKey === "serif"
+          ? "Georgia, 'Times New Roman', serif"
+          : (fontFamKey === "condensed"
+            ? "'Arial Narrow', 'Helvetica Neue', Impact, sans-serif"
+            : (fontFamKey === "mono"
+              ? "ui-monospace, SFMono-Regular, Menlo, monospace"
+              : "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"));
         const has3Lines = Boolean(line3);
         const ctaText = (ig.cta_text != null ? ig.cta_text : (ig.website_cta || "")).trim();
         const hasCta = Boolean(ctaText);
@@ -2128,10 +2180,13 @@
         const bW = badgeText ? (badgeMetric.width + bPadH * 2) : 0;
         const bH = badgeText ? (badgeFontSize + bPadV * 2) : 0;
 
-        const textAlignMode = (ig.text_align || "left").toLowerCase() === "center" ? "center" : "left";
+        const rawAlign = (ig.text_align || "left").toLowerCase();
+        const textAlignMode = rawAlign === "center" ? "center" : (rawAlign === "right" ? "right" : "left");
         const textPosMode = (ig.text_position || "bottom").toLowerCase();
-        const anchorX = textAlignMode === "center" ? (w / 2) : safeLeft;
-        const badgeX = textAlignMode === "center" ? ((w - bW) / 2) : safeLeft;
+        const accentBarMode = (ig.accent_bar || "none").toLowerCase();
+        const accentOffset = (accentBarMode !== "none" && textAlignMode === "left") ? 28 : 0;
+        const anchorX = textAlignMode === "center" ? (w / 2) : (textAlignMode === "right" ? (w - safeLeft) : (safeLeft + accentOffset));
+        const badgeX = textAlignMode === "center" ? ((w - bW) / 2) : (textAlignMode === "right" ? (w - safeLeft - bW) : (safeLeft + accentOffset));
 
         // Base headline font sizes scaled proportionally for all lines
         const baseLineSize = Math.round(48 * fontScale);
@@ -2146,26 +2201,51 @@
         } else {
           badgeY = Math.min(h * 0.94 - estimatedHeadlinesHeight, has3Lines ? h * 0.63 : h * 0.69);
         }
+        badgeY += Number(ig.text_y_offset || 0);
 
         if (badgeText) {
-          ctx45.fillStyle = ig.badge_color || "#003882";
-          ctx45.beginPath();
-          if (typeof ctx45.roundRect === "function") {
-            ctx45.roundRect(badgeX, badgeY, bW, bH, Math.max(6, Math.round(10 * fontScale)));
-          } else {
-            ctx45.rect(badgeX, badgeY, bW, bH);
-          }
-          ctx45.fill();
-
+          const bStyle = (ig.badge_style || "blue").toLowerCase();
           ctx45.save();
+          ctx45.beginPath();
+          const rad = Math.max(6, Math.round(10 * fontScale));
+          if (typeof ctx45.roundRect === "function") ctx45.roundRect(badgeX, badgeY, bW, bH, rad);
+          else ctx45.rect(badgeX, badgeY, bW, bH);
+          if (bStyle === "red") {
+            ctx45.fillStyle = "#DC2626";
+            ctx45.fill();
+          } else if (bStyle === "glass") {
+            ctx45.fillStyle = "rgba(15, 23, 42, 0.72)";
+            ctx45.fill();
+            ctx45.strokeStyle = "rgba(255, 255, 255, 0.35)";
+            ctx45.lineWidth = 2;
+            ctx45.stroke();
+          } else if (bStyle === "outline") {
+            ctx45.strokeStyle = "#FFFFFF";
+            ctx45.lineWidth = 3;
+            ctx45.stroke();
+          } else {
+            ctx45.fillStyle = ig.badge_color || "#003882";
+            ctx45.fill();
+          }
           ctx45.textAlign = "left";
           ctx45.fillStyle = "#ffffff";
           ctx45.fillText(badgeText, badgeX + bPadH, badgeY + bH - bPadV - Math.round(4 * fontScale));
           ctx45.restore();
         }
 
+        // Optional BBC/Economist-style Vertical Editorial Accent Bar
+        const headlineStartY = badgeY + bH + Math.round((badgeText ? 44 : 24) * fontScale);
+        if (accentBarMode !== "none" && textAlignMode === "left") {
+          ctx45.save();
+          ctx45.fillStyle = accentBarMode === "red" ? "#EF4444" : "#00A3FF";
+          const barTop = badgeY;
+          const barH = Math.max(120, estimatedHeadlinesHeight - 10);
+          ctx45.fillRect(safeLeft, barTop, 10, barH);
+          ctx45.restore();
+        }
+
         // Headline Lines within Safety Zone - UNIFIED FONT SIZE
-        let currentY = badgeY + bH + Math.round((badgeText ? 44 : 24) * fontScale);
+        let currentY = headlineStartY;
 
         ctx45.save();
         ctx45.textAlign = textAlignMode;
@@ -2218,22 +2298,22 @@
         };
 
         if (has3Lines) {
-          ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
+          ctx45.font = `900 ${unifiedSize}px ${fontStack}`;
           drawRichLine(line1, anchorX, currentY, col1);
 
           currentY += unifiedSize + lineGap;
-          ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
+          ctx45.font = `900 ${unifiedSize}px ${fontStack}`;
           drawRichLine(line2, anchorX, currentY, col2);
 
           currentY += unifiedSize + lineGap;
-          ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
+          ctx45.font = `900 ${unifiedSize}px ${fontStack}`;
           drawRichLine(line3, anchorX, currentY, col3);
         } else {
-          ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
+          ctx45.font = `900 ${unifiedSize}px ${fontStack}`;
           drawRichLine(line1, anchorX, currentY, col1);
 
           currentY += unifiedSize + lineGap + 4;
-          ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
+          ctx45.font = `900 ${unifiedSize}px ${fontStack}`;
           drawRichLine(line2, anchorX, currentY, col2);
         }
 
@@ -2259,6 +2339,28 @@
           ctx45.fillText(ctaText.toUpperCase(), anchorX, currentY);
         }
         ctx45.restore();
+
+        // Optional Photo Credit Micro-Pill in Bottom-Right Corner
+        if (ig.show_credit_stamp) {
+          const credTxt = ($("wp-field-img-credit")?.value || "Photo: ILoveFinland").trim();
+          if (credTxt) {
+            ctx45.save();
+            ctx45.font = "600 18px -apple-system, BlinkMacSystemFont, sans-serif";
+            const cw = ctx45.measureText(credTxt).width + 22;
+            const ch = 30;
+            const cx = w - 26 - cw;
+            const cy = h - 26 - ch;
+            ctx45.fillStyle = "rgba(4, 12, 26, 0.72)";
+            ctx45.beginPath();
+            if (typeof ctx45.roundRect === "function") ctx45.roundRect(cx, cy, cw, ch, 8);
+            else ctx45.rect(cx, cy, cw, ch);
+            ctx45.fill();
+            ctx45.fillStyle = "rgba(226, 232, 240, 0.9)";
+            ctx45.textAlign = "left";
+            ctx45.fillText(credTxt, cx + 11, cy + 21);
+            ctx45.restore();
+          }
+        }
 
         // 7. Update Story 9:16 Canvas (1080 × 1920 — Instagram Story / WhatsApp Status)
         const ctxStory = canvas34.getContext("2d");
@@ -7845,6 +7947,19 @@
           card_darkness: parseInt($("static-edit-darkness")?.value ?? "75", 10),
           photo_filter: document.querySelector("#static-filter-seg .pro-seg-btn.active")?.dataset.filter || "original",
           location_date_stamp: $("static-edit-stamp")?.value || "",
+          font_family: document.querySelector("#static-font-seg .pro-seg-btn.active")?.dataset.font || "sans",
+          text_case: document.querySelector("#static-case-seg .pro-seg-btn.active")?.dataset.case || "normal",
+          text_y_offset: parseInt($("static-edit-yoffset")?.value || "0", 10) || 0,
+          accent_bar: document.querySelector("#static-accent-seg .pro-seg-btn.active")?.dataset.accent || "none",
+          badge_style: document.querySelector("#static-badge-style-seg .pro-seg-btn.active")?.dataset.bstyle || "blue",
+          logo_pos: document.querySelector("#static-logo-pos-seg .pro-seg-btn.active")?.dataset.lpos || "tl",
+          scrim_tint: document.querySelector("#static-scrim-tint-seg .pro-seg-btn.active")?.dataset.tint || "navy",
+          show_credit_stamp: Boolean($("chk-static-credit-stamp")?.checked),
+          photo_brightness: parseInt($("photo-brightness-range")?.value || "100", 10) || 100,
+          photo_contrast: parseInt($("photo-contrast-range")?.value || "100", 10) || 100,
+          photo_saturation: parseInt($("photo-saturation-range")?.value || "100", 10) || 100,
+          photo_blur: parseInt($("photo-blur-range")?.value || "0", 10) || 0,
+          photo_flip_h: Boolean(currentStaticPost?.photo_flip_h),
           carousel_slides: typeof getCleanCarouselSlidesForSave === "function" ? getCleanCarouselSlidesForSave() : [],
           show_swipe_arrow: $("ai-check-swipe-arrow")?.checked || false,
           location_stamp: $("ai-input-location")?.value || "",
@@ -8179,6 +8294,104 @@
       if (currentStaticPost) currentStaticPost.location_date_stamp = $("static-edit-stamp").value || "";
       drawStaticPostCanvases(currentStaticPost);
       scheduleSocialAutoSave();
+    });
+
+    // v145.0 Pro Creative Suite Wiring: Fonts, Case, Badge Style, Accent Bar, Text Y, Lightroom Sliders, Flip, Logo Pos, Credit Pill & 1-Click Brand Presets
+    const wireSegControl = (containerId, attr, propName) => {
+      document.querySelectorAll(`#${containerId} .pro-seg-btn`).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          pushD1History();
+          document.querySelectorAll(`#${containerId} .pro-seg-btn`).forEach((b) => b.classList.toggle("active", b === btn));
+          if (currentStaticPost) currentStaticPost[propName] = btn.dataset[attr];
+          drawStaticPostCanvases(currentStaticPost);
+          pushD1History();
+          scheduleSocialAutoSave();
+        });
+      });
+    };
+    wireSegControl("static-font-seg", "font", "font_family");
+    wireSegControl("static-case-seg", "case", "text_case");
+    wireSegControl("static-badge-style-seg", "bstyle", "badge_style");
+    wireSegControl("static-accent-seg", "accent", "accent_bar");
+    wireSegControl("static-scrim-tint-seg", "tint", "scrim_tint");
+    wireSegControl("static-logo-pos-seg", "lpos", "logo_pos");
+
+    const wireProRange = (id, valId, propName, suf) => {
+      $(id)?.addEventListener("input", () => {
+        const v = parseInt($(id).value, 10);
+        if ($(valId)) $(valId).textContent = `${v}${suf}`;
+        if (currentStaticPost) currentStaticPost[propName] = v;
+        drawStaticPostCanvases(currentStaticPost);
+        scheduleSocialAutoSave();
+      });
+    };
+    wireProRange("static-edit-yoffset", "static-yoffset-val", "text_y_offset", "");
+    wireProRange("photo-brightness-range", "photo-brightness-val", "photo_brightness", "%");
+    wireProRange("photo-contrast-range", "photo-contrast-val", "photo_contrast", "%");
+    wireProRange("photo-saturation-range", "photo-saturation-val", "photo_saturation", "%");
+    wireProRange("photo-blur-range", "photo-blur-val", "photo_blur", "px");
+
+    $("btn-photo-flip-h")?.addEventListener("click", () => {
+      if (!currentStaticPost) return;
+      currentStaticPost.photo_flip_h = !Boolean(currentStaticPost.photo_flip_h);
+      drawStaticPostCanvases(currentStaticPost);
+      scheduleSocialAutoSave();
+    });
+
+    $("chk-static-credit-stamp")?.addEventListener("change", () => {
+      if (!currentStaticPost) return;
+      currentStaticPost.show_credit_stamp = Boolean($("chk-static-credit-stamp").checked);
+      drawStaticPostCanvases(currentStaticPost);
+      scheduleSocialAutoSave();
+    });
+
+    // 1-Click Brand Look Presets (Editorial, Breaking, Travel, Quote + Save ★ My Look)
+    const BUILTIN_LOOKS = {
+      editorial: { font_family: "sans", text_case: "normal", badge_style: "blue", accent_bar: "none", text_position: "bottom", text_align: "left", card_darkness: 75, scrim_tint: "navy", photo_filter: "original", photo_blur: 0 },
+      breaking: { font_family: "condensed", text_case: "upper", badge_style: "red", accent_bar: "red", text_position: "bottom", text_align: "left", card_darkness: 88, scrim_tint: "crimson", photo_filter: "crisp", photo_blur: 0 },
+      travel: { font_family: "serif", text_case: "normal", badge_style: "glass", accent_bar: "none", text_position: "bottom", text_align: "left", card_darkness: 62, scrim_tint: "navy", photo_filter: "warm", photo_blur: 0 },
+      quote: { font_family: "serif", text_case: "normal", badge_style: "outline", accent_bar: "none", text_position: "center", text_align: "center", card_darkness: 86, scrim_tint: "black", photo_filter: "bw", photo_blur: 3 },
+    };
+    const applyLookPreset = (preset) => {
+      if (!preset || !currentStaticPost) return;
+      pushD1History();
+      Object.assign(currentStaticPost, preset);
+      renderStaticPost(currentStaticPost, null);
+      pushD1History();
+      scheduleSocialAutoSave();
+    };
+    document.querySelectorAll("#static-look-presets .pro-preset-pill[data-look]").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll("#static-look-presets .pro-preset-pill").forEach((p) => p.classList.toggle("active", p === pill));
+        applyLookPreset(BUILTIN_LOOKS[pill.dataset.look]);
+        showToast(`Applied ${pill.textContent.trim()} look.`, "success");
+      });
+    });
+    $("btn-save-custom-look")?.addEventListener("click", () => {
+      if (!currentStaticPost) return;
+      const savedKey = "ilf_custom_post_look_v1";
+      const existing = localStorage.getItem(savedKey);
+      if (existing && !confirm("Overwrite your saved ★ My Look with the current settings?\n(Click Cancel to apply your saved look instead.)")) {
+        try {
+          applyLookPreset(JSON.parse(existing));
+          showToast("Applied your saved ★ My Look!", "success");
+        } catch (_) {}
+        return;
+      }
+      const snap = {
+        font_family: currentStaticPost.font_family || "sans",
+        text_case: currentStaticPost.text_case || "normal",
+        badge_style: currentStaticPost.badge_style || "blue",
+        accent_bar: currentStaticPost.accent_bar || "none",
+        text_position: currentStaticPost.text_position || "bottom",
+        text_align: currentStaticPost.text_align || "left",
+        card_darkness: currentStaticPost.card_darkness != null ? currentStaticPost.card_darkness : 75,
+        scrim_tint: currentStaticPost.scrim_tint || "navy",
+        photo_filter: currentStaticPost.photo_filter || "original",
+        photo_blur: currentStaticPost.photo_blur || 0,
+      };
+      try { localStorage.setItem(savedKey, JSON.stringify(snap)); } catch (_) {}
+      showToast("Saved ★ My Look! Click it again anytime to reuse.", "success");
     });
 
     $("btn-carousel-autofill")?.addEventListener("click", async () => {

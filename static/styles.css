@@ -8306,3 +8306,119 @@ body:has(#view-finnish-lab:not(.hidden)) .studio-utility-bar {
   background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
   background-size: 16px 16px;
 }
+
+/* =========================================================
+   v145.0 Compact Modern Pro Creative Suite Layout
+   ========================================================= */
+#panel-ig .inspector-pane {
+  padding: 10px 12px !important;
+}
+
+#panel-ig .wp-field-wrap {
+  margin-bottom: 8px !important;
+}
+
+#panel-ig .wp-input,
+#panel-ig .wp-textarea {
+  padding: 6px 9px;
+  font-size: 0.8rem;
+  border-radius: 7px;
+}
+
+#panel-ig .label-sm {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #94A3B8;
+  font-weight: 600;
+}
+
+.pro-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pro-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pro-section-card {
+  background: rgba(6, 16, 32, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+}
+
+.pro-section-title {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7DD3FC;
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pro-preset-strip {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pro-preset-pill {
+  flex: 1;
+  min-width: 62px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(9, 20, 40, 0.85);
+  color: #CBD5E1;
+  font-size: 0.69rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.pro-preset-pill:hover,
+.pro-preset-pill.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #FFFFFF;
+}
+
+.pro-export-bar {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  align-items: stretch;
+}
+
+.pro-export-bar .btn-save-photos-direct {
+  flex: 2;
+  margin-top: 0 !important;
+  padding: 8px 10px !important;
+  font-size: 0.78rem !important;
+}
+
+.pro-export-bar .btn {
+  padding: 8px 10px;
+  font-size: 0.75rem;
+}
+
+/* Tighter Edge-to-Edge CapCut Desktop Chrome for Reel Editor */
+#view-reel-studio .reel-editor-shell,
+#view-reel-studio .reel-3zone-inspector-card {
+  border-color: rgba(255, 255, 255, 0.07);
+}

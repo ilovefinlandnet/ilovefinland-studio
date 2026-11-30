@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=143.0" />
+  <link rel="stylesheet" href="/styles.css?v=145.0" />
   <link rel="stylesheet" href="/reel-studio.css?v=55.0" />
   <link rel="stylesheet" href="/finnish-lab.css?v=126.0" />
   <link rel="icon" type="image/png" href="/assets/ilf-heart.png" />
@@ -1040,6 +1040,14 @@
                         <span>IG / TikTok Safe-Zone Guides</span>
                         <span id="reel-safezone-state" style="color:#94A3B8;">OFF</span>
                       </button>
+                      <button type="button" id="btn-reel-progress-toggle" class="btn btn-ghost btn-sm" style="width:100%;justify-content:space-between;display:flex;font-size:0.76rem;">
+                        <span>Top Progress Bar Overlay</span>
+                        <span id="reel-progress-state" style="color:#94A3B8;">OFF</span>
+                      </button>
+                      <label style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:8px;background:rgba(6,18,36,0.75);border:1px solid rgba(255,255,255,0.07);font-size:0.74rem;color:#CBD5E1;cursor:pointer;">
+                        <span>Auto-Duck Music under Voice</span>
+                        <input type="checkbox" id="chk-reel-music-duck" checked />
+                      </label>
                       <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('tab-drawer-logo')?.click()" style="width:100%;justify-content:space-between;display:flex;font-size:0.76rem;">
                         <span>ILoveFinland Watermark</span>
                         <span style="color:#94A3B8;">Edit →</span>
@@ -1818,13 +1826,13 @@
                       </div>
                     </div>
 
-                    <!-- 2 Clean Export Actions -->
-                    <button type="button" id="btn-save-photos-45" class="btn-save-photos-direct" style="width:100%;margin-top:12px;background:linear-gradient(135deg, #003580 0%, #029CD8 100%);color:#fff;font-weight:700;border:none;padding:10px;border-radius:8px;cursor:pointer;box-shadow:0 4px 14px rgba(2,156,216,0.28);">
-                      Save to Photos
-                    </button>
-                    <div class="static-dl-row" style="display:flex;gap:8px;margin-top:8px;">
-                      <button type="button" id="btn-dl-static-45-jpg" class="btn btn-ghost btn-sm" style="flex:1;">Download JPG</button>
-                      <button type="button" id="btn-dl-static-45-png" class="btn btn-ghost btn-sm" style="flex:1;">Download PNG</button>
+                    <!-- Compact 1-Row Pro Export Dock -->
+                    <div class="pro-export-bar">
+                      <button type="button" id="btn-save-photos-45" class="btn-save-photos-direct" style="background:linear-gradient(135deg, #003580 0%, #029CD8 100%);color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;box-shadow:0 4px 14px rgba(2,156,216,0.28);">
+                        Save to Photos
+                      </button>
+                      <button type="button" id="btn-dl-static-45-jpg" class="btn btn-ghost btn-sm">JPG</button>
+                      <button type="button" id="btn-dl-static-45-png" class="btn btn-ghost btn-sm">PNG</button>
                     </div>
                   </div>
                 </div>
@@ -1838,10 +1846,25 @@
 
                   <!-- Tab 1: Text & Caption -->
                   <div id="d1-pane-text" class="inspector-pane active">
-                    <!-- Category Badge -->
-                    <div class="wp-field-wrap">
-                      <label class="label-sm" for="static-edit-badge">Category Badge</label>
-                      <input type="text" id="static-edit-badge" class="wp-input" maxlength="16" placeholder="e.g. NEWS or FINLAND" />
+                    <!-- 1-Click Brand Look Presets Strip -->
+                    <div class="pro-preset-strip" id="static-look-presets">
+                      <button type="button" class="pro-preset-pill active" data-look="editorial">Editorial</button>
+                      <button type="button" class="pro-preset-pill" data-look="breaking">Breaking</button>
+                      <button type="button" class="pro-preset-pill" data-look="travel">Travel</button>
+                      <button type="button" class="pro-preset-pill" data-look="quote">Quote</button>
+                      <button type="button" class="pro-preset-pill" id="btn-save-custom-look" title="Save your current look as reusable preset" style="color:#7DD3FC;border-color:rgba(56,189,248,0.3);">★ My Look</button>
+                    </div>
+
+                    <!-- Compact 2-Col Row: Category Badge + Location & Date Stamp -->
+                    <div class="pro-grid-2">
+                      <div class="wp-field-wrap" style="margin:0 !important;">
+                        <label class="label-sm" for="static-edit-badge">Category Badge</label>
+                        <input type="text" id="static-edit-badge" class="wp-input" maxlength="16" placeholder="NEWS" />
+                      </div>
+                      <div class="wp-field-wrap" style="margin:0 !important;">
+                        <label class="label-sm" for="static-edit-stamp">Location · Date</label>
+                        <input type="text" id="static-edit-stamp" class="wp-input" maxlength="60" placeholder="Helsinki · 30 Nov" />
+                      </div>
                     </div>
 
                     <!-- Line 1 -->
@@ -1904,46 +1927,77 @@
                       <input type="text" id="static-edit-line3" class="wp-input" placeholder="Optional 3rd line — tip: wrap *word* to highlight" />
                     </div>
 
-                    <!-- Optional Location · Date Stamp (e.g. Helsinki · 30 Nov 2026) -->
-                    <div class="wp-field-wrap" style="margin-bottom:10px;">
-                      <label class="label-sm" for="static-edit-stamp">Location &amp; Date Stamp (Optional)</label>
-                      <input type="text" id="static-edit-stamp" class="wp-input" maxlength="60" placeholder="e.g. Helsinki · 30 Nov 2026" />
-                    </div>
+                    <!-- Compact Typography & Style Pro Card -->
+                    <div class="pro-section-card">
+                      <div class="pro-section-title">
+                        <span>Typography &amp; Layout</span>
+                        <div class="pro-seg-control" id="static-case-seg" style="padding:1px;">
+                          <button type="button" class="pro-seg-btn" data-case="upper" style="padding:2px 6px;font-size:0.64rem;">AA</button>
+                          <button type="button" class="pro-seg-btn active" data-case="normal" style="padding:2px 6px;font-size:0.64rem;">Aa</button>
+                        </div>
+                      </div>
 
-                    <!-- Pro Freehand Layout: Position, Alignment, Font Size & Scrim Darkness -->
-                    <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:8px;margin-bottom:10px;">
-                      <div class="wp-field-wrap" style="margin:0;">
-                        <label class="label-sm" style="margin-bottom:4px;display:block;">Layout Position</label>
-                        <div class="pro-seg-control" id="static-pos-seg" style="width:100%;">
-                          <button type="button" class="pro-seg-btn active" data-pos="bottom">Bottom</button>
-                          <button type="button" class="pro-seg-btn" data-pos="center">Center</button>
-                          <button type="button" class="pro-seg-btn" data-pos="top">Top</button>
+                      <div class="pro-grid-2">
+                        <div>
+                          <label class="label-sm" style="margin-bottom:3px;display:block;">Font</label>
+                          <div class="pro-seg-control" id="static-font-seg" style="width:100%;">
+                            <button type="button" class="pro-seg-btn active" data-font="sans" style="padding:4px 4px;">Sans</button>
+                            <button type="button" class="pro-seg-btn" data-font="serif" style="padding:4px 4px;">Serif</button>
+                            <button type="button" class="pro-seg-btn" data-font="condensed" style="padding:4px 4px;">Bold</button>
+                            <button type="button" class="pro-seg-btn" data-font="mono" style="padding:4px 4px;">Mono</button>
+                          </div>
+                        </div>
+                        <div>
+                          <label class="label-sm" style="margin-bottom:3px;display:block;">Badge Style</label>
+                          <div class="pro-seg-control" id="static-badge-style-seg" style="width:100%;">
+                            <button type="button" class="pro-seg-btn active" data-bstyle="blue" style="padding:4px 4px;">Blue</button>
+                            <button type="button" class="pro-seg-btn" data-bstyle="red" style="padding:4px 4px;">Red</button>
+                            <button type="button" class="pro-seg-btn" data-bstyle="glass" style="padding:4px 4px;">Glass</button>
+                            <button type="button" class="pro-seg-btn" data-bstyle="outline" style="padding:4px 4px;">Line</button>
+                          </div>
                         </div>
                       </div>
-                      <div class="wp-field-wrap" style="margin:0;">
-                        <label class="label-sm" style="margin-bottom:4px;display:block;">Alignment</label>
-                        <div class="pro-seg-control" id="static-align-seg" style="width:100%;">
-                          <button type="button" class="pro-seg-btn active" data-align="left">Left</button>
-                          <button type="button" class="pro-seg-btn" data-align="center">Center</button>
-                        </div>
-                      </div>
-                    </div>
 
-                    <!-- Font Size & Scrim Darkness -->
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
-                      <div class="wp-field-wrap" style="margin:0;">
-                        <div class="wp-field-label-row">
-                          <label class="label-sm" for="static-edit-fontsize">Font Size</label>
-                          <span class="hint-inline" id="static-line2-size-val">32px</span>
+                      <div class="pro-grid-3">
+                        <div>
+                          <label class="label-sm" style="margin-bottom:3px;display:block;">Position</label>
+                          <div class="pro-seg-control" id="static-pos-seg" style="width:100%;">
+                            <button type="button" class="pro-seg-btn active" data-pos="bottom" style="padding:4px 3px;">Bot</button>
+                            <button type="button" class="pro-seg-btn" data-pos="center" style="padding:4px 3px;">Mid</button>
+                            <button type="button" class="pro-seg-btn" data-pos="top" style="padding:4px 3px;">Top</button>
+                          </div>
                         </div>
-                        <input type="range" id="static-edit-fontsize" min="20" max="48" step="1" value="32" style="width:100%;cursor:pointer;" />
+                        <div>
+                          <label class="label-sm" style="margin-bottom:3px;display:block;">Align</label>
+                          <div class="pro-seg-control" id="static-align-seg" style="width:100%;">
+                            <button type="button" class="pro-seg-btn active" data-align="left" style="padding:4px 3px;">L</button>
+                            <button type="button" class="pro-seg-btn" data-align="center" style="padding:4px 3px;">C</button>
+                            <button type="button" class="pro-seg-btn" data-align="right" style="padding:4px 3px;">R</button>
+                          </div>
+                        </div>
+                        <div>
+                          <label class="label-sm" style="margin-bottom:3px;display:block;">Accent Bar</label>
+                          <div class="pro-seg-control" id="static-accent-seg" style="width:100%;">
+                            <button type="button" class="pro-seg-btn active" data-accent="none" style="padding:4px 3px;">Off</button>
+                            <button type="button" class="pro-seg-btn" data-accent="blue" style="padding:4px 3px;">Blu</button>
+                            <button type="button" class="pro-seg-btn" data-accent="red" style="padding:4px 3px;">Red</button>
+                          </div>
+                        </div>
                       </div>
-                      <div class="wp-field-wrap" style="margin:0;">
-                        <div class="wp-field-label-row">
-                          <label class="label-sm" for="static-edit-darkness">Darkness</label>
-                          <span class="hint-inline" id="static-darkness-val">75%</span>
+
+                      <div class="pro-grid-3" style="margin-bottom:0;">
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="static-edit-fontsize">Size</label><span class="hint-inline" id="static-line2-size-val">32px</span></div>
+                          <input type="range" id="static-edit-fontsize" min="20" max="52" step="1" value="32" style="width:100%;cursor:pointer;" />
                         </div>
-                        <input type="range" id="static-edit-darkness" min="0" max="100" step="2" value="75" style="width:100%;cursor:pointer;" />
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="static-edit-darkness">Scrim</label><span class="hint-inline" id="static-darkness-val">75%</span></div>
+                          <input type="range" id="static-edit-darkness" min="0" max="100" step="2" value="75" style="width:100%;cursor:pointer;" />
+                        </div>
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="static-edit-yoffset">Text Y</label><span class="hint-inline" id="static-yoffset-val">0</span></div>
+                          <input type="range" id="static-edit-yoffset" min="-200" max="200" step="5" value="0" style="width:100%;cursor:pointer;" />
+                        </div>
                       </div>
                     </div>
 
@@ -2026,8 +2080,8 @@
                         </div>
                         <input type="range" id="photo-zoom-range" min="100" max="220" step="5" value="100" style="width:100%;cursor:pointer;" />
                       </div>
-                      <div style="margin-bottom:12px;">
-                        <label class="label-sm" style="margin-bottom:6px;display:block;">Nordic Photo Filter</label>
+                      <div style="margin-bottom:8px;">
+                        <label class="label-sm" style="margin-bottom:4px;display:block;">Nordic Photo Filter</label>
                         <div class="pro-seg-control" id="static-filter-seg" style="width:100%;">
                           <button type="button" class="pro-seg-btn active" data-filter="original">Original</button>
                           <button type="button" class="pro-seg-btn" data-filter="crisp">Crisp</button>
@@ -2035,20 +2089,57 @@
                           <button type="button" class="pro-seg-btn" data-filter="bw">B&amp;W</button>
                         </div>
                       </div>
-                      <div style="margin-bottom:12px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:#CBD5E1;margin-bottom:4px;">
-                          <span>Horizontal Pan</span>
-                          <span style="font-size:0.68rem;color:#64748B;">or drag canvas</span>
+                      <div class="pro-grid-2">
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="photo-brightness-range">Bright</label><span class="hint-inline" id="photo-brightness-val">100%</span></div>
+                          <input type="range" id="photo-brightness-range" min="60" max="150" step="2" value="100" style="width:100%;cursor:pointer;" />
                         </div>
-                        <input type="range" id="photo-shift-x-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
-                      </div>
-                      <div>
-                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:#CBD5E1;margin-bottom:4px;">
-                          <span>Vertical Pan</span>
-                          <span style="font-size:0.68rem;color:#64748B;">or drag canvas</span>
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="photo-contrast-range">Contrast</label><span class="hint-inline" id="photo-contrast-val">100%</span></div>
+                          <input type="range" id="photo-contrast-range" min="60" max="150" step="2" value="100" style="width:100%;cursor:pointer;" />
                         </div>
-                        <input type="range" id="photo-shift-y-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="photo-saturation-range">Color</label><span class="hint-inline" id="photo-saturation-val">100%</span></div>
+                          <input type="range" id="photo-saturation-range" min="0" max="160" step="4" value="100" style="width:100%;cursor:pointer;" />
+                        </div>
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="photo-blur-range">BG Blur</label><span class="hint-inline" id="photo-blur-val">0px</span></div>
+                          <input type="range" id="photo-blur-range" min="0" max="10" step="1" value="0" style="width:100%;cursor:pointer;" />
+                        </div>
                       </div>
+                      <div class="pro-grid-2">
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="photo-shift-x-range">Pan X</label><span style="font-size:0.65rem;color:#64748B;">drag canvas</span></div>
+                          <input type="range" id="photo-shift-x-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
+                        </div>
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="photo-shift-y-range">Pan Y</label><button type="button" id="btn-photo-flip-h" class="btn btn-ghost btn-xs" style="font-size:0.64rem;padding:1px 6px;">Flip ⇄</button></div>
+                          <input type="range" id="photo-shift-y-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
+                        </div>
+                      </div>
+                      <div class="pro-grid-2" style="margin-bottom:0;">
+                        <div>
+                          <label class="label-sm" style="margin-bottom:3px;display:block;">Scrim Tint</label>
+                          <div class="pro-seg-control" id="static-scrim-tint-seg" style="width:100%;">
+                            <button type="button" class="pro-seg-btn active" data-tint="navy" style="padding:3px 4px;">Navy</button>
+                            <button type="button" class="pro-seg-btn" data-tint="black" style="padding:3px 4px;">Black</button>
+                            <button type="button" class="pro-seg-btn" data-tint="crimson" style="padding:3px 4px;">Red</button>
+                          </div>
+                        </div>
+                        <div>
+                          <label class="label-sm" style="margin-bottom:3px;display:block;">Heart Logo</label>
+                          <div class="pro-seg-control" id="static-logo-pos-seg" style="width:100%;">
+                            <button type="button" class="pro-seg-btn active" data-lpos="tl" style="padding:3px 3px;">TL</button>
+                            <button type="button" class="pro-seg-btn" data-lpos="tr" style="padding:3px 3px;">TR</button>
+                            <button type="button" class="pro-seg-btn" data-lpos="br" style="padding:3px 3px;">BR</button>
+                            <button type="button" class="pro-seg-btn" data-lpos="off" style="padding:3px 3px;">Off</button>
+                          </div>
+                        </div>
+                      </div>
+                      <label style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,0.06);font-size:0.72rem;color:#CBD5E1;cursor:pointer;">
+                        <span>Show Photo Credit Corner Pill</span>
+                        <input type="checkbox" id="chk-static-credit-stamp" />
+                      </label>
                     </div>
                   </div>
 
@@ -3307,8 +3398,8 @@
   </div>
 
   <script src="/reel-player.js?v=55.0"></script>
-  <script src="/reel-studio.js?v=144.0"></script>
-  <script src="/app.js?v=144.0"></script>
+  <script src="/reel-studio.js?v=145.0"></script>
+  <script src="/app.js?v=145.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

@@ -3907,6 +3907,50 @@ def adjust_static_post(
                 ig_post["photo_filter"] = pf
         if "location_date_stamp" in adjustments:
             ig_post["location_date_stamp"] = str(adjustments["location_date_stamp"]).strip()[:60]
+        if "font_family" in adjustments:
+            ff = str(adjustments["font_family"]).strip().lower()
+            if ff in ("sans", "serif", "condensed", "mono"):
+                ig_post["font_family"] = ff
+        if "text_case" in adjustments:
+            tc = str(adjustments["text_case"]).strip().lower()
+            if tc in ("upper", "normal"):
+                ig_post["text_case"] = tc
+        if "text_y_offset" in adjustments:
+            try:
+                ig_post["text_y_offset"] = max(-250, min(250, int(adjustments["text_y_offset"])))
+            except (ValueError, TypeError):
+                pass
+        if "accent_bar" in adjustments:
+            ab = str(adjustments["accent_bar"]).strip().lower()
+            if ab in ("none", "blue", "red"):
+                ig_post["accent_bar"] = ab
+        if "badge_style" in adjustments:
+            bs = str(adjustments["badge_style"]).strip().lower()
+            if bs in ("blue", "red", "glass", "outline"):
+                ig_post["badge_style"] = bs
+        if "logo_pos" in adjustments:
+            lp = str(adjustments["logo_pos"]).strip().lower()
+            if lp in ("tl", "tr", "br", "off"):
+                ig_post["logo_pos"] = lp
+        if "show_credit_stamp" in adjustments:
+            ig_post["show_credit_stamp"] = bool(adjustments["show_credit_stamp"])
+        for num_k, lo, hi in (
+            ("photo_brightness", 50, 160),
+            ("photo_contrast", 50, 160),
+            ("photo_saturation", 0, 180),
+            ("photo_blur", 0, 12),
+        ):
+            if num_k in adjustments:
+                try:
+                    ig_post[num_k] = max(lo, min(hi, int(adjustments[num_k])))
+                except (ValueError, TypeError):
+                    pass
+        if "photo_flip_h" in adjustments:
+            ig_post["photo_flip_h"] = bool(adjustments["photo_flip_h"])
+        if "scrim_tint" in adjustments:
+            st = str(adjustments["scrim_tint"]).strip().lower()
+            if st in ("navy", "black", "crimson"):
+                ig_post["scrim_tint"] = st
 
         now = utc_now_iso()
         new_ver = cur_ver + 1
