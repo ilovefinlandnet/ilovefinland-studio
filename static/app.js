@@ -4310,13 +4310,15 @@
         for (const item of missing) {
           try {
             const f = item.fields || {};
-            const created = await api("/api/assignments/create", {
+            const created = await api("/api/assignments", {
               method: "POST",
               body: JSON.stringify({
-                title: item.headline,
-                story_type: f.section || "News",
-                notes: f.short_description || "",
+                topic: item.headline || "Recovered Article",
+                scope: "Article + Static Post",
+                instructions: f.short_description || "",
                 language: f.language || "English",
+                section: f.section || "News",
+                category: f.category || "Finland",
               }),
             });
             const newId = created?.package_id || created?.package?.id || created?.id;
@@ -7687,20 +7689,40 @@
         saveBtn.innerHTML = `<span>Saving…</span>`;
       }
       try {
-        if (typeof saveActiveCarouselSlideInputs === "function") {
-          saveActiveCarouselSlideInputs();
-        }
         const fs = parseInt($("static-edit-fontsize")?.value, 10) || 32;
+        const badgeVal = $("static-edit-badge")?.value || "NEWS";
+        const line1Val = $("static-edit-line1")?.value || "";
+        const line2Val = $("static-edit-line2")?.value || "";
+        const line3Val = $("static-edit-line3")?.value || "";
+        const line1Color = $("static-edit-line1-color")?.value || "white";
+        const line2Color = $("static-edit-line2-color")?.value || "white";
+        const line3Color = $("static-edit-line3-color")?.value || "blue";
+        const ctaVal = $("static-edit-cta")?.value || "";
+        const ctaColor = $("static-edit-cta-color")?.value || "white";
+
+        // Sync Single Post edits FORWARD into Carousel Slide 1 (never overwrite Single Post with stale Slide 1!)
+        if (typeof carouselSlidesData !== "undefined" && carouselSlidesData && carouselSlidesData[1]) {
+          carouselSlidesData[1].badge_text = badgeVal;
+          carouselSlidesData[1].headline_line1 = line1Val;
+          carouselSlidesData[1].headline_line2 = line2Val;
+          carouselSlidesData[1].headline_line3 = line3Val;
+          carouselSlidesData[1].line1_color = line1Color;
+          carouselSlidesData[1].line2_color = line2Color;
+          carouselSlidesData[1].line3_color = line3Color;
+          carouselSlidesData[1].cta_text = ctaVal;
+          carouselSlidesData[1].cta_color = ctaColor;
+        }
+
         const adjustments = {
-          badge_text: $("static-edit-badge")?.value || "NEWS",
-          headline_line1: $("static-edit-line1")?.value || "",
-          headline_line2: $("static-edit-line2")?.value || "",
-          headline_line3: $("static-edit-line3")?.value || "",
-          line1_color: $("static-edit-line1-color")?.value || "white",
-          line2_color: $("static-edit-line2-color")?.value || "white",
-          line3_color: $("static-edit-line3-color")?.value || "blue",
-          cta_text: $("static-edit-cta")?.value || "",
-          cta_color: $("static-edit-cta-color")?.value || "white",
+          badge_text: badgeVal,
+          headline_line1: line1Val,
+          headline_line2: line2Val,
+          headline_line3: line3Val,
+          line1_color: line1Color,
+          line2_color: line2Color,
+          line3_color: line3Color,
+          cta_text: ctaVal,
+          cta_color: ctaColor,
           line1_font_size: fs,
           line2_font_size: fs,
           line3_font_size: fs,
@@ -7719,11 +7741,9 @@
           body: JSON.stringify({ package_id: currentPackageId, adjustments }),
         });
         const drawerWasOpen = Boolean($("carousel-and-style-drawer")?.open);
-        const prevSlide = activeCarouselSlide;
         await loadPackage(currentPackageId);
         if (drawerWasOpen && $("carousel-and-style-drawer")) $("carousel-and-style-drawer").open = true;
-        if (prevSlide && typeof loadActiveCarouselSlideInputs === "function") loadActiveCarouselSlideInputs(prevSlide);
-        showToast("✅ Saved Post & Carousel changes!", "success");
+        showToast("Saved Social Post changes.", "success");
         if (saveBtn) {
           saveBtn.innerHTML = `<span>✓ Saved!</span>`;
           setTimeout(() => {
