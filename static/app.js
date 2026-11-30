@@ -10421,6 +10421,61 @@ ${content}`;
       }
     });
 
+    // v152.0: 1-Click News Style Headline & Lead Rewrite (Reporting-From-Finland English Journalism)
+    $("btn-rewrite-news-style")?.addEventListener("click", async () => {
+      if (!currentPackageId) return;
+      const btn = $("btn-rewrite-news-style");
+      const hlEl = $("wp-field-headline");
+      const dekEl = $("wp-field-dek");
+      const bodyEl = $("wp-field-body");
+      const origText = btn ? btn.textContent : "News Style";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Rewriting…";
+      }
+      try {
+        const curVerNum = selectedVersion || (bundle ? bundle.package.current_version : 1);
+        let firstPara = "";
+        if (bodyEl) {
+          const firstPNode = bodyEl.querySelector("p");
+          firstPara = firstPNode ? (firstPNode.textContent || "").trim() : "";
+        }
+        const res = await api("/api/package/rewrite-news-style", {
+          method: "POST",
+          body: JSON.stringify({
+            package_id: currentPackageId,
+            version: curVerNum,
+            headline: hlEl ? hlEl.value.trim() : "",
+            short_description: dekEl ? dekEl.value.trim() : "",
+            lead_paragraph: firstPara,
+          }),
+        });
+        if (res?.headline && hlEl) {
+          hlEl.value = res.headline;
+          hlEl.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        if (res?.short_description && dekEl) {
+          dekEl.value = res.short_description;
+          dekEl.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        if (res?.lead_paragraph && bodyEl) {
+          const firstPNode = bodyEl.querySelector("p");
+          if (firstPNode) {
+            firstPNode.textContent = res.lead_paragraph;
+            bodyEl.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+        }
+        showToast("Rewritten in active Finnish-news reporting style. Click Save to keep.", "success");
+      } catch (err) {
+        showToast(err.message || "Could not rewrite headline right now.", "warning");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      }
+    });
+
     const applyBrandBackground = async (triggerBtn) => {
       if (!currentPackageId) return;
       const btn = triggerBtn || $("btn-use-brand-bg");

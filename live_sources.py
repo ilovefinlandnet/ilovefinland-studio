@@ -760,11 +760,17 @@ def _translate_finnish_headline_to_english(finnish_title: str) -> str:
                     "messages": [
                         {
                             "role": "system",
-                            "content": "You are a professional Finnish-to-English news headline translator for ILoveFinland. Output strictly the clear English headline without quotes."
+                            "content": (
+                                "You are a senior English news editor for ILoveFinland.net (Yle News / BBC News style). "
+                                "Rewrite the Finnish headline into a natural, active-verb English news headline as reported from Finland. "
+                                "NEVER output a verbless literal translation or database-style fragment like 'Finland's Municipalities with Highest Payment Defaults'. "
+                                "Instead use a clear action verb and news angle (e.g. 'New Data Shows Which Finnish Municipalities Have the Highest Payment Defaults'). "
+                                "Keep it concise (7-14 words), accurate, and output ONLY the headline without quotes."
+                            )
                         },
                         {
                             "role": "user",
-                            "content": f"Translate to concise English news headline: {finnish_title}"
+                            "content": f"Rewrite this Finnish headline into natural English news style: {finnish_title}"
                         }
                     ],
                     "max_tokens": 40,

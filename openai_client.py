@@ -4,8 +4,10 @@ Handles live GPT-4o drafting and Whisper transcription with clear labeling
 between live OpenAI API steps and simulated local rendering steps.
 """
 
+import html
 import json
 import os
+import re
 import secrets
 import urllib.error
 from typing import Any, Dict, List, Optional
@@ -139,6 +141,68 @@ def call_openai_chat(
         return json.loads(content) if response_json else {"text": content}
 
 
+def _fetch_source_article_excerpt(url: str, max_chars: int = 2200) -> str:
+    """Fetch clean readable text (title + key paragraphs) from a linked Finnish/English source URL ($0)."""
+    clean_url = (url or "").strip()
+    if not clean_url or not clean_url.startswith(("http://", "https://")):
+        return ""
+    try:
+        req = Request(
+            clean_url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+                "Accept-Language": "fi,en;q=0.9",
+            },
+        )
+        with urlopen(req, timeout=4.5) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "html" not in ctype and "xml" not in ctype and "text" not in ctype:
+                return ""
+            raw = resp.read(220_000).decode("utf-8", errors="ignore")
+
+        # Extract <title> and meta description
+        title_m = re.search(r"<title[^>]*>(.*?)</title>", raw, re.I | re.S)
+        desc_m = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\'](.*?)["\']', raw, re.I | re.S)
+        if not desc_m:
+            desc_m = re.search(r'<meta[^>]+property=["\']og:description["\'][^>]+content=["\'](.*?)["\']', raw, re.I | re.S)
+
+        # Strip scripts/styles/nav/footer before collecting <p> tags
+        body_clean = re.sub(r"<(script|style|noscript|svg|nav|footer|aside|header)[^>]*>.*?</\1>", " ", raw, flags=re.I | re.S)
+        p_texts = re.findall(r"<p[^>]*>(.*?)</p>", body_clean, flags=re.I | re.S)
+
+        def _clean(t: str) -> str:
+            t = re.sub(r"<[^>]+>", " ", t or "")
+            t = html.unescape(t)
+            return re.sub(r"\s+", " ", t).strip()
+
+        parts: List[str] = []
+        if title_m:
+            t_txt = _clean(title_m.group(1))
+            if t_txt:
+                parts.append(f"Source Title: {t_txt}")
+        if desc_m:
+            d_txt = _clean(desc_m.group(1))
+            if d_txt:
+                parts.append(f"Source Summary: {d_txt}")
+
+        seen_p = set()
+        for p in p_texts:
+            pt = _clean(p)
+            if len(pt) < 45 or pt in seen_p:
+                continue
+            if any(skip in pt.lower() for skip in ("eväste", "cookie", "tilaa uutiskirje", "kirjaudu sisään", "accept all")):
+                continue
+            seen_p.add(pt)
+            parts.append(pt)
+            if sum(len(x) for x in parts) >= max_chars:
+                break
+
+        joined = "\n".join(parts)
+        return joined[:max_chars]
+    except Exception:
+        return ""
+
+
 def generate_article_and_reel_draft(
     topic: str,
     instructions: str,
@@ -146,24 +210,28 @@ def generate_article_and_reel_draft(
     clips: Optional[List[Dict[str, Any]]] = None,
     key: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Generate straight-news article and synchronized Reel script using OpenAI GPT-4o."""
+    """Generate straight-news article reported from Finnish sources and synchronized Reel script."""
     system_prompt = (
-        "You are the senior editorial director and lead news writer for ILoveFinland.net, an independent Finnish "
-        "news and lifestyle publication upholding BBC/CNN-level editorial standards.\n\n"
-        "EDITORIAL & WRITING STANDARDS:\n"
-        "1. Voice & Tone: Write natural, human-sounding, objective, and engaging English. "
-        "Strictly avoid robotic AI phrasing, filler, repetitiveness, or mechanical transitions. Make every article captivating and easy for ordinary readers to understand.\n"
-        "2. Structure:\n"
-        "   - Paragraph 1 (Lead Introduction): MUST be a strong, comprehensive opening overview (2-3 sentences) clearly explaining WHAT happened, WHERE, WHEN, and WHY it matters. NEVER place an H2 heading above the intro paragraph, and NEVER use wire-service datelines like 'HELSINKI — ' or 'HELSINKI, Finland — '.\n"
-        "   - Subsections: Follow with 3 to 5 topical subsections. Each subsection MUST have a complete, meaningful, human-sounding H2 subheading (3 to 8 words; NEVER sentence fragments, dangling prepositions like 'Youth To', or mechanically truncated phrases). Follow each subheading with 2-3 focused, cohesive sentences.\n"
-        "   - Flow & Conclusion: Ensure smooth logical progression and a concise, natural conclusion summarizing future developments or practical next steps.\n"
-        "3. Factuality & Sourcing: Verify names, dates, figures, locations, and claims against reliable Finnish sources. Never invent facts, statistics, or quotes. Clearly distinguish confirmed facts from speculation or allegations.\n"
-        "4. SEO & Taxonomy: Generate an engaging, SEO-friendly headline, a meta description (under 155 chars), an SEO title (under 60 chars), 6 to 10 rich tags, and appropriate section/category.\n"
-        "5. Reel Script: Scene 1 hook, clear text for 3-second scenes (up to 12s total), safe-area compliant (line1 <= 28 chars, line2 <= 45 chars).\n"
-        "6. Output strictly valid JSON with keys:\n"
+        "You are the senior editorial director and Finland correspondent for ILoveFinland.net, an independent English-language "
+        "news and lifestyle publication reporting from Finland (Yle News / BBC News editorial standard).\n\n"
+        "EDITORIAL & FINNISH-TO-ENGLISH REPORTING STANDARDS:\n"
+        "1. Headline Rule (CRITICAL): Write a natural, active-verb English news headline (Subject + Action Verb + Clear News Angle, 7-14 words). "
+        "NEVER copy a literal/verbless Finnish translation or database-style noun phrase like 'Finland's Municipalities with Highest Payment Defaults'. "
+        "Rewrite it into real English journalism (e.g. 'New Figures Reveal Which Finnish Municipalities Have the Highest Payment Defaults').\n"
+        "2. Reporting-From-Finland Voice: Report the story clearly as English journalism covering Finnish news. "
+        "Attribute facts naturally to the Finnish source or authority in the lead and body (e.g. 'according to Yle', 'new figures reported by Finnish media show', 'data from Statistics Finland shows'). "
+        "Briefly explain Finnish-specific institutions or terms in plain English for international readers (e.g. 'payment default records (maksuhäiriö)', 'Kela, Finland's social insurance institution', 'Eduskunta, Finland's Parliament').\n"
+        "3. Structure:\n"
+        "   - Paragraph 1 (Lead Introduction): Strong, direct 2-3 sentence news lead explaining WHAT happened, WHERE in Finland, WHEN, and WHY it matters to residents/readers. NEVER place an H2 heading above the intro paragraph, and NEVER use wire-service datelines like 'HELSINKI — '.\n"
+        "   - Subsections: Follow with 3 to 5 topical subsections. Each subsection MUST have a complete, human-sounding H2 subheading (3 to 8 words; NEVER fragments or dangling prepositions). Follow each subheading with 2-3 focused, cohesive sentences.\n"
+        "   - Flow & Conclusion: Smooth logical flow ending with practical context or what happens next in Finland.\n"
+        "4. Factuality & Source Grounding: When Finnish source excerpts are provided, extract and report the real facts, cities, numbers, and dates accurately in English. NEVER invent figures, quotes, or rankings not present in the source.\n"
+        "5. SEO & Taxonomy: Generate an active news headline, a meta description (under 155 chars), an SEO title (under 60 chars), 6 to 10 rich tags, and appropriate section/category.\n"
+        "6. Reel Script: Scene 1 hook, clear text for 3-second scenes (up to 12s total), safe-area compliant (line1 <= 28 chars, line2 <= 45 chars).\n"
+        "7. Output strictly valid JSON with keys:\n"
         "   - 'article': {\n"
-        "       'headline': '<engaging, SEO-friendly headline>',\n"
-        "       'short_description': '<clear 1-2 sentence overview>',\n"
+        "       'headline': '<active-verb English news headline, never verbless literal translation>',\n"
+        "       'short_description': '<clear 1-2 sentence news summary>',\n"
         "       'body_paragraphs': [<intro paragraph first>, <subsection 1 paragraph>, <subsection 2 paragraph>, ...],\n"
         "       'subheadings': [<subheading 1 title>, <subheading 2 title>, ...],\n"
         "       'section': '<News | Finland Guide | Things to Do | Food & Restaurants | Travel | Events>',\n"
@@ -182,15 +250,85 @@ def generate_article_and_reel_draft(
     if clips:
         clips_info = f"Uploaded Clips: {', '.join([c.get('filename', '') + ' (' + str(c.get('duration', '')) + 's)' for c in clips])}"
 
+    # Fetch real Finnish/English source article excerpts ($0) so the article reports actual facts & figures
+    source_excerpts: List[str] = []
+    for raw_link in (links or [])[:2]:
+        excerpt = _fetch_source_article_excerpt(raw_link, max_chars=2200)
+        if excerpt:
+            source_excerpts.append(f"--- SOURCE CONTENT ({raw_link}) ---\n{excerpt}")
+    source_block = ("\n\n" + "\n\n".join(source_excerpts) + "\n") if source_excerpts else ""
+
     user_prompt = (
         f"Topic / Story Title: {topic}\n"
         f"Instructions & Angle: {instructions}\n"
-        f"Source Links:\n" + "\n".join(links) + "\n"
+        f"Source Links:\n" + "\n".join(links or []) + "\n"
+        f"{source_block}"
         f"{clips_info}\n\n"
-        "Generate the complete JSON draft."
+        "Report this story from Finland in natural, authoritative English journalism. Generate the complete JSON draft."
     )
 
     return call_openai_chat(system_prompt, user_prompt, model="gpt-4o-mini", key=key)
+
+
+def rewrite_headline_and_lead_news_style(
+    headline: str,
+    short_description: str,
+    lead_paragraph: str,
+    source_urls: Optional[List[str]] = None,
+    key: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Rewrite an awkward/literal headline & lead into active-verb English news reporting from Finland."""
+    excerpts: List[str] = []
+    for u in (source_urls or [])[:2]:
+        ex = _fetch_source_article_excerpt(u, max_chars=1800)
+        if ex:
+            excerpts.append(f"--- SOURCE ({u}) ---\n{ex}")
+    src_text = "\n\n".join(excerpts)
+
+    api_key = (key or get_openai_api_key()).strip()
+    if api_key:
+        system_prompt = (
+            "You are the Chief News Editor for ILoveFinland.net (Yle News / BBC News style). "
+            "Your job is to rewrite literal or awkward Finnish-to-English headlines and leads into crisp, natural English news reporting from Finland.\n"
+            "RULES:\n"
+            "1. Headline MUST be an active-verb journalistic headline (7-14 words). NEVER output a verbless noun phrase like 'Finland's Municipalities with Highest Payment Defaults'.\n"
+            "2. Short description MUST be a crisp 1-2 sentence English news summary.\n"
+            "3. Lead paragraph MUST be 2-3 natural sentences reporting WHAT happened in Finland, attributing naturally to the Finnish source/data when known, without any 'HELSINKI —' dateline.\n"
+            "4. Never invent statistics, city names, or quotes not in the input or source excerpt.\n"
+            "Return strictly JSON: {\"headline\": \"...\", \"short_description\": \"...\", \"lead_paragraph\": \"...\"}"
+        )
+        user_prompt = (
+            f"Current Headline: {headline}\n"
+            f"Current Short Description: {short_description}\n"
+            f"Current Lead Paragraph: {lead_paragraph}\n"
+            + (f"\nFinnish Source Context:\n{src_text}\n" if src_text else "")
+            + "\nRewrite into natural English news-reporting style from Finland."
+        )
+        try:
+            res = call_openai_chat(system_prompt, user_prompt, model="gpt-4o-mini", temperature=0.25, key=api_key)
+            if isinstance(res, dict) and res.get("headline"):
+                return {
+                    "headline": str(res["headline"]).strip().strip('"'),
+                    "short_description": str(res.get("short_description") or short_description).strip(),
+                    "lead_paragraph": str(res.get("lead_paragraph") or lead_paragraph).strip(),
+                    "mode": "openai",
+                }
+        except Exception:
+            pass
+
+    # Deterministic $0 fallback if OpenAI is offline: convert verbless title into active news headline
+    hl = (headline or "").strip()
+    if hl and not re.search(r"\b(is|are|was|were|has|have|shows?|reveals?|reports?|urges?|warns?|plans?|opens?|closes?|rises?|falls?|drops?|surges?|tops?|leads?|faces?|hits?|sets?|launches?|approves?|rejects?|announces?|updates?|expands?|cuts?|extends?)\b", hl, re.I):
+        if hl.lower().startswith("finland's ") or hl.lower().startswith("finland’s "):
+            hl = f"New Report Highlights {hl}"
+        else:
+            hl = f"Report Reveals Latest Figures on {hl}"
+    return {
+        "headline": hl,
+        "short_description": short_description,
+        "lead_paragraph": lead_paragraph,
+        "mode": "fallback",
+    }
 
 
 def revise_story_with_feedback(

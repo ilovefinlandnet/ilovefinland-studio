@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "151.1",
+                    "app_version": "152.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -2797,6 +2797,45 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     })
 
                 self._send_json({"ok": True, "slides": slides})
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/package/rewrite-news-style":
+            pkg_id = int(body.get("package_id", 0))
+            try:
+                cur_bundle = get_package_bundle(pkg_id, db_path=db_path)
+                if not cur_bundle:
+                    self._send_json({"error": f"Package {pkg_id} not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                cur_v = int(body.get("version") or cur_bundle["package"].get("current_version") or 1)
+                ver_obj = next((v for v in cur_bundle.get("versions", []) if v.get("version") == cur_v), cur_bundle.get("versions", [])[-1])
+                art = ver_obj.get("article") or {}
+
+                cur_hl = str(body.get("headline") or art.get("headline") or cur_bundle["package"].get("title") or "").strip()
+                cur_desc = str(body.get("short_description") or art.get("short_description") or "").strip()
+                paras = list(art.get("body_paragraphs") or [])
+                cur_lead = str(body.get("lead_paragraph") or (paras[0] if paras else "")).strip()
+                src_urls = [
+                    str(s.get("url") or "").strip()
+                    for s in (art.get("sources") or [])
+                    if isinstance(s, dict) and str(s.get("url") or "").startswith("http")
+                ]
+
+                import openai_client
+                rewritten = openai_client.rewrite_headline_and_lead_news_style(
+                    headline=cur_hl,
+                    short_description=cur_desc,
+                    lead_paragraph=cur_lead,
+                    source_urls=src_urls,
+                )
+                self._send_json({
+                    "ok": True,
+                    "headline": rewritten.get("headline") or cur_hl,
+                    "short_description": rewritten.get("short_description") or cur_desc,
+                    "lead_paragraph": rewritten.get("lead_paragraph") or cur_lead,
+                    "mode": rewritten.get("mode") or "openai",
+                })
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
             return

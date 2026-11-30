@@ -8750,3 +8750,309 @@ body,
   border-radius: 12px;
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
+
+
+/* =========================================================================
+   v152.0 FULL-STUDIO MOBILE LAYOUT, SPACING & ZERO-OVERLAP POLISH
+   ========================================================================= */
+@media (max-width: 768px) {
+  html,
+  body,
+  .app-shell,
+  .workspace-wrap,
+  .view {
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+  }
+
+  /* Unified Matte-Obsidian Mobile Header & Bottom Tab Bar */
+  .mobile-header {
+    background: rgba(6, 11, 21, 0.96) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    height: 54px !important;
+    padding: 0 12px !important;
+    gap: 8px !important;
+  }
+
+  .bottom-nav {
+    background: rgba(6, 11, 21, 0.96) !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    height: calc(58px + env(safe-area-inset-bottom)) !important;
+    padding: 4px 6px max(env(safe-area-inset-bottom), 6px) !important;
+  }
+
+  .bottom-nav .bnav-item {
+    gap: 3px !important;
+    font-size: 10.5px !important;
+    padding: 4px 2px !important;
+  }
+
+  /* Consistent Workspace Gutters & Safe Bottom Clearance */
+  .workspace-wrap {
+    padding: 64px 12px calc(118px + env(safe-area-inset-bottom)) 12px !important;
+  }
+
+  .view {
+    padding: 0 !important;
+  }
+
+  /* Eliminate Duplicate Floating Article Quickbar (top sticky bar already handles Save/Copy/Push/Publish) */
+  #article-mobile-quickbar,
+  .article-mobile-quickbar {
+    display: none !important;
+  }
+
+  /* Move Toasts to Top-Center on Mobile so they NEVER collide with Bottom Nav or Studio AI pill */
+  .studio-toast-container {
+    top: calc(62px + env(safe-area-inset-top)) !important;
+    bottom: auto !important;
+    left: 12px !important;
+    right: 12px !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: none !important;
+    z-index: 1400 !important;
+  }
+
+  .studio-toast {
+    width: 100% !important;
+    padding: 10px 12px !important;
+    font-size: 12.5px !important;
+    border-radius: 10px !important;
+  }
+
+  /* Keep Floating Studio AI Launcher tucked cleanly above Bottom Nav */
+  .studio-ai-fab,
+  #studio-ai-fab,
+  .ai-copilot-fab,
+  .btn-studio-ai-float {
+    bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+    right: 12px !important;
+    padding: 8px 13px !important;
+    font-size: 12px !important;
+    z-index: 950 !important;
+  }
+
+  /* Prevent iOS Safari Auto-Zoom on Inputs while keeping crisp typography */
+  input[type="text"],
+  input[type="search"],
+  input[type="url"],
+  input[type="email"],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  /* Unified Card Spacing across Dashboard, Projects, Ideas & Settings */
+  .card,
+  .panel-card,
+  #view-projects .project-card,
+  #view-ideas .idea-card {
+    padding: 14px !important;
+    border-radius: 12px !important;
+    margin-bottom: 12px !important;
+  }
+
+  .kpi-grid,
+  .dashboard-kpi-grid,
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .projects-grid,
+  .ideas-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  /* Workspace Top Bar & Package Switcher */
+  .package-bar {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    margin-bottom: 12px !important;
+    border-radius: 12px !important;
+  }
+
+  .package-bar .deliverable-tabs {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 6px !important;
+  }
+
+  .package-bar .deliverable-tabs button {
+    width: 100% !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    padding: 8px 6px !important;
+  }
+
+  /* Article Editor 3-Zone Mobile Stack */
+  .article-3zone-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+  }
+
+  .article-canvas-stage,
+  .article-inspector-panel {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 12px !important;
+    border-radius: 12px !important;
+  }
+
+  .article-sticky-actions,
+  .review-action-bar {
+    position: sticky !important;
+    top: 58px !important;
+    z-index: 40 !important;
+    padding: 8px !important;
+    gap: 6px !important;
+    margin-bottom: 12px !important;
+    border-radius: 12px !important;
+    background: rgba(8, 14, 26, 0.94) !important;
+    backdrop-filter: blur(14px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .article-sticky-actions button,
+  .review-action-bar button {
+    min-height: 36px !important;
+    font-size: 12.5px !important;
+    padding: 6px 10px !important;
+  }
+
+  .mobile-tabs {
+    display: flex !important;
+    gap: 6px !important;
+    overflow-x: auto !important;
+    padding: 4px 0 8px !important;
+    margin-bottom: 10px !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .mobile-tabs button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 7px 12px !important;
+    font-size: 12.5px !important;
+  }
+
+  /* Social Post & 6-Slide Carousel Mobile Stack */
+  .static-post-studio-grid,
+  .carousel-studio-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+  }
+
+  .static-canvas-stage,
+  .carousel-canvas-stage {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 10px !important;
+    border-radius: 12px !important;
+  }
+
+  #panel-ig .static-canvas-views canvas,
+  #panel-ig #carousel-canvas {
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+  }
+
+  .pro-stage-toolbar {
+    flex-wrap: wrap !important;
+    height: auto !important;
+    min-height: 36px !important;
+    padding: 6px 8px !important;
+    gap: 5px !important;
+  }
+
+  .pro-stage-toolbar-group {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+
+  .pro-icon-btn {
+    min-height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 11.5px !important;
+  }
+
+  .static-controls-panel,
+  .carousel-controls-panel {
+    width: 100% !important;
+    padding: 12px !important;
+    border-radius: 12px !important;
+  }
+
+  .pro-controls-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .pro-controls-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .pro-export-dock {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .pro-export-dock button {
+    min-height: 36px !important;
+    flex: 1 1 auto !important;
+  }
+
+  /* Reels Studio Mobile Stack */
+  .reel-studio-grid,
+  .reel-workspace-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+  }
+
+  /* Modals, Gemini Diff & Cmd+K Palette on Mobile */
+  .modal-card {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 86dvh !important;
+    padding: 14px !important;
+    border-radius: 14px !important;
+  }
+
+  #gemini-diff-body {
+    grid-template-columns: 1fr !important;
+    padding: 12px !important;
+    gap: 12px !important;
+  }
+
+  .cmdk-backdrop {
+    padding: 64px 12px 16px !important;
+  }
+
+  .cmdk-modal {
+    width: 100% !important;
+    max-width: none !important;
+    border-radius: 12px !important;
+  }
+
+  .pro-lightbox-backdrop {
+    padding: 14px !important;
+  }
+
+  .pro-lightbox-img {
+    max-width: 96vw !important;
+    max-height: 78dvh !important;
+  }
+}
