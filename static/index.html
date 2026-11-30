@@ -2202,18 +2202,18 @@
                       <button type="button" class="btn-carousel-tab" data-slide="6" style="padding:6px 4px;border-radius:8px;font-size:0.75rem;font-weight:700;cursor:pointer;background:rgba(2,24,48,0.7);color:#94A3B8;border:1px solid rgba(255,255,255,0.12);">6</button>
                     </div>
 
-                    <!-- Pro Slide Power Toolbar (Move, Copy → Next, 6-Dot Progress, Guides) -->
-                    <div class="pro-stage-toolbar">
-                      <div class="pro-stage-toolbar-group">
-                        <strong id="carousel-active-slide-title" style="font-size:0.74rem;color:#7DD3FC;font-weight:700;margin-right:4px;">Slide 1</strong>
-                        <span id="carousel-active-slide-badge" class="badge" style="background:#0284c7;color:#fff;font-weight:700;font-size:0.64rem;padding:2px 6px;">1/6</span>
+                    <!-- Pro Slide Power Toolbar (Single Clean Row — Zero Wrap/Overflow) -->
+                    <div class="pro-stage-toolbar" style="flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;">
+                      <div class="pro-stage-toolbar-group" style="flex-shrink:0;">
+                        <span id="carousel-active-slide-title" style="display:none;">Slide 1</span>
+                        <span id="carousel-active-slide-badge" class="badge" style="background:rgba(56,189,248,0.18);color:#7DD3FC;border:1px solid rgba(56,189,248,0.35);font-weight:700;font-size:0.64rem;padding:2px 7px;white-space:nowrap;">1 / 6</span>
                       </div>
-                      <div class="pro-stage-toolbar-group">
-                        <button type="button" id="btn-carousel-smart-deck" class="pro-icon-btn" title="Auto-assign pro agency layouts across all 6 slides (Cover → Split/Polar → ILF Outro)" style="color:#7DD3FC;">Smart Deck</button>
-                        <button type="button" id="btn-carousel-move-left" class="pro-icon-btn" title="Swap slide left">◀</button>
-                        <button type="button" id="btn-carousel-move-right" class="pro-icon-btn" title="Swap slide right">▶</button>
-                        <button type="button" id="btn-carousel-copy-next" class="pro-icon-btn" title="Copy this slide's style &amp; background to next slide">Copy→Next</button>
-                        <button type="button" id="btn-toggle-d2-safezone" class="pro-icon-btn" title="Toggle Safe-Zone Guide">Guides</button>
+                      <div class="pro-stage-toolbar-group" style="flex-shrink:0;gap:2px;">
+                        <button type="button" id="btn-carousel-smart-deck" class="pro-icon-btn" title="Auto-assign pro agency layouts across all 6 slides" style="color:#7DD3FC;padding:0 6px;font-size:0.68rem;white-space:nowrap;">Smart Deck</button>
+                        <button type="button" id="btn-carousel-move-left" class="pro-icon-btn" title="Swap slide left" style="padding:0 5px;">◀</button>
+                        <button type="button" id="btn-carousel-move-right" class="pro-icon-btn" title="Swap slide right" style="padding:0 5px;">▶</button>
+                        <button type="button" id="btn-carousel-copy-next" class="pro-icon-btn" title="Copy style &amp; background to next slide" style="padding:0 6px;font-size:0.68rem;white-space:nowrap;">Copy→Next</button>
+                        <button type="button" id="btn-toggle-d2-safezone" class="pro-icon-btn" title="Toggle Safe-Zone Guide" style="padding:0 6px;font-size:0.68rem;white-space:nowrap;">Guides</button>
                       </div>
                     </div>
 
