@@ -1785,7 +1785,8 @@
     if (raw.includes("?")) return true;
     const myName = ((DB.getSettings().userName || "").trim().split(/\s+/)[0] || "").toLowerCase();
     if (myName.length >= 3 && low.includes(myName)) return true;
-    if (/\b(mikä|mitä|missä|mistä|mihin|milloin|miksi|kuka|kenen|ketä|kuinka|paljonko|miten|millainen|minkä|minkälainen|kerro|vastaa|sano)\b/i.test(low)) {
+    // Finnish question words + classroom commands/instructions (zero clicks ever needed!)
+    if (/\b(mikä|mitä|missä|mistä|mihin|milloin|miksi|kuka|kenen|ketä|kuinka|paljonko|miten|millainen|minkä|minkälainen|kerro|vastaa|sano|avaa|avaat|avatkaa|lue|lukekaa|kirjoita|kirjoittakaa|katso|katsokaa|kuuntele|kuunnelkaa|toista|käännä|sivu|sivulta|sivulla|tehtävä|kotitehtävä|tauko|koe|huomenna)\b/i.test(low)) {
       return true;
     }
     if (/\b[a-zäöå]{2,}(ko|kö)\b/i.test(low)) {
@@ -1845,34 +1846,28 @@
       rec.interimResults = true;
       state.liveRecognition = rec;
       state.isLiveTranslating = true;
-      state.liveInterimText = "Hands-free listening silently (0 quota until a question is heard)…";
-
-      state.liveTeacherAskedFn = () => {
-        const txt = (state.liveLastHeard || "").trim();
-        if (!txt) {
-          toast("Still listening — wait for the teacher to speak.", "info");
-          return;
-        }
-        state.liveInterimText = "Answering silently…";
-        renderLiveBannerOnly();
-        sendMessage(txt, { mode: "quick_class", silentLive: true });
-      };
+      state.liveInterimText = "Hands-free active — silently translating teacher & preparing answers…";
 
       rec.onresult = (ev) => {
         let interim = "";
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
           const transcript = (ev.results[i][0].transcript || "").trim();
           if (!transcript) continue;
-          if (ev.results[i].isFinal && transcript.length > 2) {
+          if (ev.results[i].isFinal && transcript.length >= 4) {
             state.liveLastHeard = transcript;
             const now = Date.now();
-            if (isTeacherQuestionOrName(transcript) && now - (state.liveLastAutoSentAt || 0) > 3500) {
+            const isPriority = isTeacherQuestionOrName(transcript);
+            const wordCount = transcript.split(/\s+/).filter(Boolean).length;
+            // Auto-translate EVERY meaningful teacher sentence (questions immediately; talking every >=2 words, 2.5s debounce)
+            if (isPriority || (wordCount >= 2 && now - (state.liveLastAutoSentAt || 0) > 2500)) {
               state.liveLastAutoSentAt = now;
-              state.liveInterimText = "Question detected — preparing silent A1/A2 answer…";
+              state.liveInterimText = isPriority
+                ? "Question heard — preparing silent A1/A2 answer…"
+                : "Translating teacher silently…";
               renderLiveBannerOnly();
               sendMessage(transcript, { mode: "quick_class", silentLive: true });
             } else {
-              state.liveInterimText = `Heard (0 quota): "${transcript}"`;
+              state.liveInterimText = `Heard: "${transcript}"`;
               renderLiveBannerOnly();
             }
           } else {
@@ -3055,7 +3050,6 @@
                   </div>
                   <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
                     ${hasLiveMsgs && !state.isLiveTranslating ? `<button type="button" class="fl3-speaker-btn" id="fl-live-to-podcast" title="Turn class transcript into Walk &amp; Listen chapter">Class → Audio</button>` : ""}
-                    ${state.isLiveTranslating ? `<button type="button" class="fl3-btn" id="fl-live-teacher-asked" style="padding:6px 10px;font-size:0.76rem;min-height:32px;" title="Translate the latest heard line now" ${state.liveCapturing ? "disabled" : ""}>${state.liveCapturing ? "Working…" : "Answer Now"}</button>` : ""}
                     <button type="button" class="fl3-btn ${state.isLiveTranslating ? "danger" : "primary"}" id="fl-live-btn" style="padding:6px 12px;font-size:0.78rem;min-height:32px;">
                       ${state.isLiveTranslating ? "Stop" : "Start"}
                     </button>
