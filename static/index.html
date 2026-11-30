@@ -1858,6 +1858,18 @@
 
                   <!-- Tab 1: Text & Caption -->
                   <div id="d1-pane-text" class="inspector-pane active">
+                    <!-- 5-Style Editorial Post Template Switcher -->
+                    <div style="margin-bottom:8px;">
+                      <div class="pro-section-title" style="margin-bottom:4px;"><span>Post Layout Style</span></div>
+                      <div class="pro-seg-control" id="static-template-seg" style="width:100%;">
+                        <button type="button" class="pro-seg-btn active" data-tpl="classic" style="padding:5px 4px;">Classic</button>
+                        <button type="button" class="pro-seg-btn" data-tpl="split" style="padding:5px 4px;">Mag Split</button>
+                        <button type="button" class="pro-seg-btn" data-tpl="polar" style="padding:5px 4px;">Polar Light</button>
+                        <button type="button" class="pro-seg-btn" data-tpl="breaking" style="padding:5px 4px;">Breaking</button>
+                        <button type="button" class="pro-seg-btn" data-tpl="gallery" style="padding:5px 4px;">Gallery</button>
+                      </div>
+                    </div>
+
                     <!-- 1-Click Brand Look Presets Strip -->
                     <div class="pro-preset-strip" id="static-look-presets">
                       <button type="button" class="pro-preset-pill active" data-look="editorial">Editorial</button>
@@ -2197,6 +2209,7 @@
                         <span id="carousel-active-slide-badge" class="badge" style="background:#0284c7;color:#fff;font-weight:700;font-size:0.64rem;padding:2px 6px;">1/6</span>
                       </div>
                       <div class="pro-stage-toolbar-group">
+                        <button type="button" id="btn-carousel-smart-deck" class="pro-icon-btn" title="Auto-assign pro agency layouts across all 6 slides (Cover → Split/Polar → ILF Outro)" style="color:#7DD3FC;">Smart Deck</button>
                         <button type="button" id="btn-carousel-move-left" class="pro-icon-btn" title="Swap slide left">◀</button>
                         <button type="button" id="btn-carousel-move-right" class="pro-icon-btn" title="Swap slide right">▶</button>
                         <button type="button" id="btn-carousel-copy-next" class="pro-icon-btn" title="Copy this slide's style &amp; background to next slide">Copy→Next</button>
@@ -2385,6 +2398,9 @@
                       <div class="wp-field-wrap" style="margin-bottom:10px;">
                         <select id="carousel-select-card-style" class="wp-input">
                           <option value="frosted" selected>Frosted Glass Card (Modern)</option>
+                          <option value="split">Magazine Split 60/40 (Numbered)</option>
+                          <option value="polar">Polar White Light Card (Nordic)</option>
+                          <option value="outro">Branded ILF Outro Card (Slide 6)</option>
                           <option value="minimal">Minimal Floating Pill</option>
                           <option value="clean">Clean Photo (Full Bleed)</option>
                           <option value="magazine">Magazine Cover (Vignette)</option>
@@ -3444,7 +3460,7 @@
 
   <script src="/reel-player.js?v=55.0"></script>
   <script src="/reel-studio.js?v=146.0"></script>
-  <script src="/app.js?v=147.0"></script>
+  <script src="/app.js?v=148.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

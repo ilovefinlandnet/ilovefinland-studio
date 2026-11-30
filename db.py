@@ -3953,6 +3953,10 @@ def adjust_static_post(
                 ig_post["scrim_tint"] = st
         if "stat_callout" in adjustments:
             ig_post["stat_callout"] = str(adjustments["stat_callout"]).strip()[:24]
+        if "post_template" in adjustments:
+            pt = str(adjustments["post_template"]).strip().lower()
+            if pt in ("classic", "split", "polar", "breaking", "gallery"):
+                ig_post["post_template"] = pt
 
         now = utc_now_iso()
         new_ver = cur_ver + 1

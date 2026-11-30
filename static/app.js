@@ -1537,6 +1537,8 @@
     document.querySelectorAll("#static-filter-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.filter === curFilter));
     if ($("static-edit-stamp")) $("static-edit-stamp").value = ig.location_date_stamp || "";
     if ($("static-edit-stat")) $("static-edit-stat").value = ig.stat_callout || "";
+    const curTpl = (ig.post_template || "classic").toLowerCase();
+    document.querySelectorAll("#static-template-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.tpl === curTpl));
     const curFont = (ig.font_family || "sans").toLowerCase();
     document.querySelectorAll("#static-font-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.font === curFont));
     const curCase = (ig.text_case || "normal").toLowerCase();
@@ -2047,44 +2049,113 @@
         if (con !== 100) parts.push(`contrast(${(con / 100).toFixed(2)})`);
         if (sat !== 100) parts.push(`saturate(${(sat / 100).toFixed(2)})`);
         if (blr > 0) parts.push(`blur(${blr}px)`);
-        ctx45.save();
-        ctx45.filter = parts.length ? parts.join(" ") : "none";
-        if (ig.photo_flip_h) {
-          ctx45.translate(w, 0);
-          ctx45.scale(-1, 1);
-          ctx45.drawImage(photoImg, w - drawX - drawW, drawY, drawW, drawH);
-        } else {
-          ctx45.drawImage(photoImg, drawX, drawY, drawW, drawH);
-        }
-        ctx45.restore();
-
-        // Scrim scaled by Darkness slider + Scrim Tint (Navy / Black / Crimson)
-        const darkFactor = Math.max(0, Math.min(1, (ig.card_darkness != null ? Number(ig.card_darkness) : 75) / 75));
-        const textPos = (ig.text_position || "bottom").toLowerCase();
-        const tintKey = (ig.scrim_tint || "navy").toLowerCase();
-        const tintRgb = tintKey === "black" ? "6, 8, 12" : (tintKey === "crimson" ? "58, 12, 26" : "10, 25, 47");
-        const midRgb = tintKey === "black" ? "10, 12, 18" : (tintKey === "crimson" ? "92, 18, 36" : "0, 53, 128");
-        if (darkFactor > 0.01) {
-          let grad;
-          if (textPos === "top") {
-            grad = ctx45.createLinearGradient(0, 0, 0, h * 0.65);
-            grad.addColorStop(0, `rgba(${tintRgb}, ${Math.min(0.96, 0.92 * darkFactor)})`);
-            grad.addColorStop(0.55, `rgba(${midRgb}, ${Math.min(0.75, 0.50 * darkFactor)})`);
-            grad.addColorStop(1.0, `rgba(${tintRgb}, 0)`);
-          } else if (textPos === "center") {
-            grad = ctx45.createLinearGradient(0, h * 0.15, 0, h * 0.9);
-            grad.addColorStop(0, `rgba(${tintRgb}, 0)`);
-            grad.addColorStop(0.5, `rgba(${tintRgb}, ${Math.min(0.88, 0.72 * darkFactor)})`);
-            grad.addColorStop(1.0, `rgba(${tintRgb}, 0)`);
-          } else {
-            grad = ctx45.createLinearGradient(0, h * 0.40, 0, h);
-            grad.addColorStop(0, `rgba(${tintRgb}, 0)`);
-            grad.addColorStop(0.32, `rgba(${midRgb}, ${Math.min(0.85, 0.58 * darkFactor)})`);
-            grad.addColorStop(0.68, `rgba(${tintRgb}, ${Math.min(0.96, 0.90 * darkFactor)})`);
-            grad.addColorStop(1.0, `rgba(${tintRgb}, ${Math.min(0.99, 0.98 * darkFactor)})`);
+        const postTpl = (ig.post_template || "classic").toLowerCase();
+        const drawFilteredPhoto = (clipX, clipY, clipW, clipH, radius = 0) => {
+          ctx45.save();
+          if (radius > 0 && typeof ctx45.roundRect === "function") {
+            ctx45.beginPath();
+            ctx45.roundRect(clipX, clipY, clipW, clipH, radius);
+            ctx45.clip();
+          } else if (clipW < w || clipH < h) {
+            ctx45.beginPath();
+            ctx45.rect(clipX, clipY, clipW, clipH);
+            ctx45.clip();
           }
-          ctx45.fillStyle = grad;
+          ctx45.filter = parts.length ? parts.join(" ") : "none";
+          if (ig.photo_flip_h) {
+            ctx45.translate(w, 0);
+            ctx45.scale(-1, 1);
+            ctx45.drawImage(photoImg, w - drawX - drawW, drawY, drawW, drawH);
+          } else {
+            ctx45.drawImage(photoImg, drawX, drawY, drawW, drawH);
+          }
+          ctx45.restore();
+        };
+
+        if (postTpl === "polar") {
+          // Polar White Nordic Light-Mode Card (#F4F7FB) + Rounded Photo Window
+          ctx45.fillStyle = "#F4F7FB";
           ctx45.fillRect(0, 0, w, h);
+          drawFilteredPhoto(56, 56, w - 112, 700, 24);
+          ctx45.save();
+          ctx45.strokeStyle = "rgba(0, 53, 128, 0.14)";
+          ctx45.lineWidth = 3;
+          if (typeof ctx45.roundRect === "function") {
+            ctx45.beginPath();
+            ctx45.roundRect(56, 56, w - 112, 700, 24);
+            ctx45.stroke();
+          }
+          ctx45.restore();
+        } else if (postTpl === "split") {
+          // Magazine Split (60% Photo Top / 40% Solid Finnair Navy Bottom)
+          const splitY = Math.round(h * 0.56);
+          ctx45.fillStyle = "#061942";
+          ctx45.fillRect(0, 0, w, h);
+          drawFilteredPhoto(0, 0, w, splitY, 0);
+          ctx45.fillStyle = "#029CD8";
+          ctx45.fillRect(0, splitY, w, 6);
+        } else if (postTpl === "gallery") {
+          // Framed Travel & Food Gallery Card
+          ctx45.fillStyle = "#071326";
+          ctx45.fillRect(0, 0, w, h);
+          drawFilteredPhoto(64, 64, w - 128, 740, 22);
+          ctx45.save();
+          ctx45.strokeStyle = "rgba(125, 211, 252, 0.25)";
+          ctx45.lineWidth = 2;
+          if (typeof ctx45.roundRect === "function") {
+            ctx45.beginPath();
+            ctx45.roundRect(64, 64, w - 128, 740, 22);
+            ctx45.stroke();
+          }
+          ctx45.restore();
+        } else {
+          // Classic & Breaking Desk Full-Bleed Photo + Scrim
+          drawFilteredPhoto(0, 0, w, h, 0);
+
+          const darkFactor = Math.max(0, Math.min(1, (ig.card_darkness != null ? Number(ig.card_darkness) : 75) / 75));
+          const textPos = (ig.text_position || "bottom").toLowerCase();
+          const tintKey = postTpl === "breaking" ? "crimson" : (ig.scrim_tint || "navy").toLowerCase();
+          const tintRgb = tintKey === "black" ? "6, 8, 12" : (tintKey === "crimson" ? "58, 12, 26" : "10, 25, 47");
+          const midRgb = tintKey === "black" ? "10, 12, 18" : (tintKey === "crimson" ? "92, 18, 36" : "0, 53, 128");
+          if (darkFactor > 0.01) {
+            let grad;
+            if (textPos === "top") {
+              grad = ctx45.createLinearGradient(0, 0, 0, h * 0.65);
+              grad.addColorStop(0, `rgba(${tintRgb}, ${Math.min(0.96, 0.92 * darkFactor)})`);
+              grad.addColorStop(0.55, `rgba(${midRgb}, ${Math.min(0.75, 0.50 * darkFactor)})`);
+              grad.addColorStop(1.0, `rgba(${tintRgb}, 0)`);
+            } else if (textPos === "center") {
+              grad = ctx45.createLinearGradient(0, h * 0.15, 0, h * 0.9);
+              grad.addColorStop(0, `rgba(${tintRgb}, 0)`);
+              grad.addColorStop(0.5, `rgba(${tintRgb}, ${Math.min(0.88, 0.72 * darkFactor)})`);
+              grad.addColorStop(1.0, `rgba(${tintRgb}, 0)`);
+            } else {
+              grad = ctx45.createLinearGradient(0, h * 0.40, 0, h);
+              grad.addColorStop(0, `rgba(${tintRgb}, 0)`);
+              grad.addColorStop(0.32, `rgba(${midRgb}, ${Math.min(0.85, 0.58 * darkFactor)})`);
+              grad.addColorStop(0.68, `rgba(${tintRgb}, ${Math.min(0.96, 0.90 * darkFactor)})`);
+              grad.addColorStop(1.0, `rgba(${tintRgb}, ${Math.min(0.99, 0.98 * darkFactor)})`);
+            }
+            ctx45.fillStyle = grad;
+            ctx45.fillRect(0, 0, w, h);
+          }
+
+          if (postTpl === "breaking") {
+            // Top Crimson Breaking Ribbon + Bottom News Desk Ticker
+            ctx45.save();
+            ctx45.fillStyle = "#B91C1C";
+            ctx45.fillRect(0, 0, w, 78);
+            ctx45.fillStyle = "#FFFFFF";
+            ctx45.font = "900 30px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx45.textAlign = "left";
+            ctx45.fillText("BREAKING NEWS  •  FINLAND", 54, 50);
+            ctx45.fillStyle = "rgba(6, 18, 36, 0.94)";
+            ctx45.fillRect(0, h - 54, w, 54);
+            ctx45.fillStyle = "#7DD3FC";
+            ctx45.font = "700 21px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx45.fillText("ILOVEFINLAND.NET   •   FINLAND EDITORIAL DESK", 54, h - 19);
+            ctx45.restore();
+          }
         }
       } else {
         // --- CLEAN TWILIGHT NAVY PLACEHOLDER (#0A192F -> #003580) ---
@@ -2273,12 +2344,13 @@
         const fit3 = has3Lines ? fitHeadlineFontSize(ctx45, line3, baseLineSize, maxTextWidth) : fit2;
         const unifiedSize = has3Lines ? Math.min(fit1, fit2, fit3) : Math.min(fit1, fit2);
 
+        const isPolarLight = (ig.post_template || "classic").toLowerCase() === "polar";
         const resolveTextCol = (c, def) => {
           const k = (c || def || "white").toLowerCase();
-          if (k === "blue") return "#00A3FF";
-          if (k === "sky") return "#7DD3FC";
-          if (k === "red") return "#F87171";
-          return "#ffffff";
+          if (k === "blue") return isPolarLight ? "#0284C7" : "#00A3FF";
+          if (k === "sky") return isPolarLight ? "#0369A1" : "#7DD3FC";
+          if (k === "red") return isPolarLight ? "#DC2626" : "#F87171";
+          return isPolarLight ? "#061942" : "#ffffff";
         };
         const col1 = resolveTextCol(ig.line1_color, "white");
         const col2 = resolveTextCol(ig.line2_color, "white");
@@ -7963,6 +8035,7 @@
           photo_filter: document.querySelector("#static-filter-seg .pro-seg-btn.active")?.dataset.filter || "original",
           location_date_stamp: $("static-edit-stamp")?.value || "",
           stat_callout: $("static-edit-stat")?.value || "",
+          post_template: document.querySelector("#static-template-seg .pro-seg-btn.active")?.dataset.tpl || "classic",
           font_family: document.querySelector("#static-font-seg .pro-seg-btn.active")?.dataset.font || "sans",
           text_case: document.querySelector("#static-case-seg .pro-seg-btn.active")?.dataset.case || "normal",
           text_y_offset: parseInt($("static-edit-yoffset")?.value || "0", 10) || 0,
@@ -8159,6 +8232,7 @@
             photo_filter: document.querySelector("#static-filter-seg .pro-seg-btn.active")?.dataset.filter || "original",
             location_date_stamp: $("static-edit-stamp")?.value || "",
           stat_callout: $("static-edit-stat")?.value || "",
+          post_template: document.querySelector("#static-template-seg .pro-seg-btn.active")?.dataset.tpl || "classic",
           };
           await api("/api/package/adjust-static-post", {
             method: "POST",
@@ -8469,6 +8543,7 @@
     wireSegControl("static-accent-seg", "accent", "accent_bar");
     wireSegControl("static-scrim-tint-seg", "tint", "scrim_tint");
     wireSegControl("static-logo-pos-seg", "lpos", "logo_pos");
+    wireSegControl("static-template-seg", "tpl", "post_template");
 
     const wireProRange = (id, valId, propName, suf) => {
       $(id)?.addEventListener("input", () => {
@@ -8987,6 +9062,93 @@
         return;
       }
 
+      // v148.0 3 New Agency Carousel Slide Layouts: Magazine Split (60/40), Polar White Light, Branded ILF Outro
+      if (s.card_style === "split" || s.card_style === "polar" || s.card_style === "outro") {
+        const isPolar = s.card_style === "polar";
+        const isOutro = s.card_style === "outro";
+        const cFs = parseInt(s.font_size, 10) || 44;
+        const lines = [
+          { t: (s.headline_line1 || "").trim(), c: s.line1_color === "blue" ? (isPolar ? "#0284C7" : "#38BDF8") : (isPolar ? "#061942" : "#FFFFFF") },
+          { t: (s.headline_line2 || "").trim(), c: s.line2_color === "blue" ? (isPolar ? "#0284C7" : "#38BDF8") : (isPolar ? "#061942" : "#FFFFFF") },
+          { t: (s.headline_line3 || "").trim(), c: s.line3_color === "white" ? (isPolar ? "#061942" : "#FFFFFF") : (isPolar ? "#0284C7" : "#38BDF8") },
+        ].filter((x) => x.t);
+
+        if (isOutro) {
+          ctx.fillStyle = "#061942";
+          ctx.fillRect(0, 0, w, h);
+          ctx.save();
+          ctx.fillStyle = "rgba(16, 48, 108, 0.85)";
+          ctx.beginPath();
+          ctx.arc(w * 0.92, h * 0.12, 420, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.textAlign = "center";
+          ctx.font = `900 ${Math.min(62, cFs + 12)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+          let oy = h * 0.44;
+          lines.forEach((ln) => {
+            ctx.fillStyle = ln.c;
+            ctx.fillText(ln.t, w / 2, oy);
+            oy += Math.min(72, cFs + 22);
+          });
+          ctx.font = "800 28px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillStyle = "#38BDF8";
+          ctx.fillText((s.cta_text || "DISCOVER MORE AT ILOVEFINLAND.NET").toUpperCase(), w / 2, oy + 46);
+          ctx.fillStyle = "rgba(255,255,255,0.65)";
+          ctx.font = "600 22px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText("SAVE & SHARE  •  @ILOVEFINLAND", w / 2, h - 110);
+          ctx.restore();
+        } else {
+          const splitY = Math.round(h * 0.56);
+          ctx.fillStyle = isPolar ? "#F4F7FB" : "#061942";
+          ctx.fillRect(0, splitY, w, h - splitY);
+          ctx.fillStyle = isPolar ? "#003580" : "#029CD8";
+          ctx.fillRect(0, splitY, w, 6);
+
+          // Giant editorial slide number watermark (01..06)
+          ctx.save();
+          ctx.font = "900 130px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillStyle = isPolar ? "rgba(0, 53, 128, 0.08)" : "rgba(56, 189, 248, 0.14)";
+          ctx.textAlign = "right";
+          ctx.fillText(`0${slideNum}`, w - 58, splitY + 132);
+
+          // Badge pill
+          const bTxt = (s.badge_text || `POINT 0${slideNum}`).toUpperCase();
+          ctx.textAlign = "left";
+          ctx.font = "800 22px -apple-system, BlinkMacSystemFont, sans-serif";
+          const bw = ctx.measureText(bTxt).width + 26;
+          ctx.fillStyle = isPolar ? "#003580" : "#029CD8";
+          if (typeof ctx.roundRect === "function") { ctx.beginPath(); ctx.roundRect(68, splitY + 48, bw, 38, 8); ctx.fill(); }
+          else ctx.fillRect(68, splitY + 48, bw, 38);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillText(bTxt, 81, splitY + 74);
+
+          // Headlines
+          let hy = splitY + 150;
+          ctx.font = `900 ${Math.min(54, cFs + 4)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+          lines.forEach((ln) => {
+            ctx.fillStyle = ln.c;
+            ctx.fillText(ln.t, 68, hy, w - 136);
+            hy += Math.min(64, cFs + 14);
+          });
+          if (s.cta_text) {
+            ctx.font = "700 22px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.fillStyle = isPolar ? "#0284C7" : "#7DD3FC";
+            ctx.fillText(s.cta_text.toUpperCase(), 68, h - 68);
+          }
+          ctx.restore();
+        }
+        // Draw 6-Dot Progress Indicator on new agency slides too
+        if ($("chk-carousel-dots")?.checked) {
+          const dotR = 7, dotGap = 24, startX = (w - 5 * dotGap) / 2;
+          for (let di = 1; di <= 6; di++) {
+            ctx.beginPath();
+            ctx.arc(startX + (di - 1) * dotGap, 42, di === slideNum ? dotR + 2 : dotR, 0, Math.PI * 2);
+            ctx.fillStyle = di === slideNum ? "#38BDF8" : "rgba(255, 255, 255, 0.35)";
+            ctx.fill();
+          }
+        }
+        return;
+      }
+
       // Frosted Glass Card
       const cardPad = 42;
       const cardW = w - 128;
@@ -8998,6 +9160,93 @@
       ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
       ctx.shadowBlur = 35;
       ctx.shadowOffsetY = 16;
+      // v148.0 3 New Agency Carousel Slide Layouts: Magazine Split (60/40), Polar White Light, Branded ILF Outro
+      if (s.card_style === "split" || s.card_style === "polar" || s.card_style === "outro") {
+        const isPolar = s.card_style === "polar";
+        const isOutro = s.card_style === "outro";
+        const cFs = parseInt(s.font_size, 10) || 44;
+        const lines = [
+          { t: (s.headline_line1 || "").trim(), c: s.line1_color === "blue" ? (isPolar ? "#0284C7" : "#38BDF8") : (isPolar ? "#061942" : "#FFFFFF") },
+          { t: (s.headline_line2 || "").trim(), c: s.line2_color === "blue" ? (isPolar ? "#0284C7" : "#38BDF8") : (isPolar ? "#061942" : "#FFFFFF") },
+          { t: (s.headline_line3 || "").trim(), c: s.line3_color === "white" ? (isPolar ? "#061942" : "#FFFFFF") : (isPolar ? "#0284C7" : "#38BDF8") },
+        ].filter((x) => x.t);
+
+        if (isOutro) {
+          ctx.fillStyle = "#061942";
+          ctx.fillRect(0, 0, w, h);
+          ctx.save();
+          ctx.fillStyle = "rgba(16, 48, 108, 0.85)";
+          ctx.beginPath();
+          ctx.arc(w * 0.92, h * 0.12, 420, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.textAlign = "center";
+          ctx.font = `900 ${Math.min(62, cFs + 12)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+          let oy = h * 0.44;
+          lines.forEach((ln) => {
+            ctx.fillStyle = ln.c;
+            ctx.fillText(ln.t, w / 2, oy);
+            oy += Math.min(72, cFs + 22);
+          });
+          ctx.font = "800 28px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillStyle = "#38BDF8";
+          ctx.fillText((s.cta_text || "DISCOVER MORE AT ILOVEFINLAND.NET").toUpperCase(), w / 2, oy + 46);
+          ctx.fillStyle = "rgba(255,255,255,0.65)";
+          ctx.font = "600 22px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillText("SAVE & SHARE  •  @ILOVEFINLAND", w / 2, h - 110);
+          ctx.restore();
+        } else {
+          const splitY = Math.round(h * 0.56);
+          ctx.fillStyle = isPolar ? "#F4F7FB" : "#061942";
+          ctx.fillRect(0, splitY, w, h - splitY);
+          ctx.fillStyle = isPolar ? "#003580" : "#029CD8";
+          ctx.fillRect(0, splitY, w, 6);
+
+          // Giant editorial slide number watermark (01..06)
+          ctx.save();
+          ctx.font = "900 130px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.fillStyle = isPolar ? "rgba(0, 53, 128, 0.08)" : "rgba(56, 189, 248, 0.14)";
+          ctx.textAlign = "right";
+          ctx.fillText(`0${slideNum}`, w - 58, splitY + 132);
+
+          // Badge pill
+          const bTxt = (s.badge_text || `POINT 0${slideNum}`).toUpperCase();
+          ctx.textAlign = "left";
+          ctx.font = "800 22px -apple-system, BlinkMacSystemFont, sans-serif";
+          const bw = ctx.measureText(bTxt).width + 26;
+          ctx.fillStyle = isPolar ? "#003580" : "#029CD8";
+          if (typeof ctx.roundRect === "function") { ctx.beginPath(); ctx.roundRect(68, splitY + 48, bw, 38, 8); ctx.fill(); }
+          else ctx.fillRect(68, splitY + 48, bw, 38);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillText(bTxt, 81, splitY + 74);
+
+          // Headlines
+          let hy = splitY + 150;
+          ctx.font = `900 ${Math.min(54, cFs + 4)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+          lines.forEach((ln) => {
+            ctx.fillStyle = ln.c;
+            ctx.fillText(ln.t, 68, hy, w - 136);
+            hy += Math.min(64, cFs + 14);
+          });
+          if (s.cta_text) {
+            ctx.font = "700 22px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.fillStyle = isPolar ? "#0284C7" : "#7DD3FC";
+            ctx.fillText(s.cta_text.toUpperCase(), 68, h - 68);
+          }
+          ctx.restore();
+        }
+        // Draw 6-Dot Progress Indicator on new agency slides too
+        if ($("chk-carousel-dots")?.checked) {
+          const dotR = 7, dotGap = 24, startX = (w - 5 * dotGap) / 2;
+          for (let di = 1; di <= 6; di++) {
+            ctx.beginPath();
+            ctx.arc(startX + (di - 1) * dotGap, 42, di === slideNum ? dotR + 2 : dotR, 0, Math.PI * 2);
+            ctx.fillStyle = di === slideNum ? "#38BDF8" : "rgba(255, 255, 255, 0.35)";
+            ctx.fill();
+          }
+        }
+        return;
+      }
+
       // Frosted Glass Card Opacity / Tone (Custom Lighter or Darker)
       const opVal = (s.card_opacity !== undefined && !isNaN(parseInt(s.card_opacity, 10)))
         ? Math.min(100, Math.max(25, parseInt(s.card_opacity, 10))) / 100
@@ -9303,6 +9552,20 @@
       }
       renderActiveCarouselSlideCanvas();
       showToast("Applied background & filter to all 6 slides.", "success");
+    });
+
+    // v148.0 1-Click Smart Deck Layout (Slide 1 Cover → Slides 2–5 Split/Polar alternating → Slide 6 Branded ILF Outro)
+    $("btn-carousel-smart-deck")?.addEventListener("click", () => {
+      saveActiveCarouselSlideInputs();
+      const plan = { 1: "magazine", 2: "split", 3: "polar", 4: "split", 5: "polar", 6: "outro" };
+      for (let i = 1; i <= 6; i++) {
+        if (carouselSlidesData[i]) carouselSlidesData[i].card_style = plan[i];
+      }
+      if ($("carousel-select-card-style") && carouselSlidesData[activeCarouselSlide]) {
+        $("carousel-select-card-style").value = carouselSlidesData[activeCarouselSlide].card_style;
+      }
+      renderActiveCarouselSlideCanvas();
+      showToast("Applied Smart Deck Layout (Cover → Split/Polar → ILF Outro)!", "success");
     });
 
     // Compress huge phone/camera photos cleanly to <=1600px JPEG (~220KB) so saves & localStorage never fail
