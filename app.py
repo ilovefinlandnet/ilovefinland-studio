@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "145.0",
+                    "app_version": "146.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -2777,6 +2777,34 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "slides": slides})
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/package/translate-post":
+            target_lang = str(body.get("target_lang") or "fi").strip().lower()
+            line1 = str(body.get("headline_line1") or "").strip()
+            line2 = str(body.get("headline_line2") or "").strip()
+            line3 = str(body.get("headline_line3") or "").strip()
+            badge = str(body.get("badge_text") or "").strip()
+            stamp = str(body.get("location_date_stamp") or "").strip()
+            caption = str(body.get("caption") or "").strip()
+            lang_name = "natural modern Finnish" if target_lang == "fi" else "crisp journalistic English"
+            try:
+                import gemini_service
+                prompt = (
+                    f"Translate this ILoveFinland social media post into {lang_name}. "
+                    "Keep headlines punchy and short (same line count), preserve *highlighted* asterisks if present, "
+                    "and keep hashtags natural for the target language inside the caption. "
+                    "Return ONLY valid JSON with keys: badge_text, headline_line1, headline_line2, headline_line3, location_date_stamp, caption.\n\n"
+                    f"{json.dumps({'badge_text': badge, 'headline_line1': line1, 'headline_line2': line2, 'headline_line3': line3, 'location_date_stamp': stamp, 'caption': caption}, ensure_ascii=False)}"
+                )
+                raw = gemini_service.generate_text(prompt, temperature=0.3, max_output_tokens=700)
+                m = re.search(r"\{.*\}", (raw or "").strip(), re.S)
+                if not m:
+                    raise ValueError("Translation response could not be parsed.")
+                translated = json.loads(m.group(0))
+                self._send_json({"ok": True, "target_lang": target_lang, "translated": translated})
+            except Exception as exc:
+                self._send_json({"error": f"Translate error: {exc}"}, status=HTTPStatus.BAD_REQUEST)
             return
 
         if path == "/api/reel/generate-voiceover":

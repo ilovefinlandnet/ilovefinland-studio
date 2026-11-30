@@ -1044,6 +1044,14 @@
                         <span>Top Progress Bar Overlay</span>
                         <span id="reel-progress-state" style="color:#94A3B8;">OFF</span>
                       </button>
+                      <button type="button" id="btn-reel-cinematic-toggle" class="btn btn-ghost btn-sm" style="width:100%;justify-content:space-between;display:flex;font-size:0.76rem;">
+                        <span>Cinematic Bars (2.35:1)</span>
+                        <span id="reel-cinematic-state" style="color:#94A3B8;">OFF</span>
+                      </button>
+                      <button type="button" id="btn-reel-add-outro" class="btn btn-secondary btn-sm" style="width:100%;justify-content:space-between;display:flex;font-size:0.76rem;border:1px solid rgba(56,189,248,0.28);color:#E2E8F0;background:rgba(6,25,66,0.9);">
+                        <span>+ Append 2s Brand Outro</span>
+                        <span style="color:#7DD3FC;">ILF</span>
+                      </button>
                       <label style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:8px;background:rgba(6,18,36,0.75);border:1px solid rgba(255,255,255,0.07);font-size:0.74rem;color:#CBD5E1;cursor:pointer;">
                         <span>Auto-Duck Music under Voice</span>
                         <input type="checkbox" id="chk-reel-music-duck" checked />
@@ -1833,6 +1841,7 @@
                       </button>
                       <button type="button" id="btn-dl-static-45-jpg" class="btn btn-ghost btn-sm">JPG</button>
                       <button type="button" id="btn-dl-static-45-png" class="btn btn-ghost btn-sm">PNG</button>
+                      <button type="button" id="btn-dl-static-all-zip" class="btn btn-secondary btn-sm" title="Download Feed 4:5 + Story 9:16 + Facebook + Caption (.ZIP)" style="border:1px solid rgba(56,189,248,0.32);color:#7DD3FC;background:rgba(6,18,36,0.9);font-weight:600;">ZIP</button>
                     </div>
                   </div>
                 </div>
@@ -1855,15 +1864,19 @@
                       <button type="button" class="pro-preset-pill" id="btn-save-custom-look" title="Save your current look as reusable preset" style="color:#7DD3FC;border-color:rgba(56,189,248,0.3);">★ My Look</button>
                     </div>
 
-                    <!-- Compact 2-Col Row: Category Badge + Location & Date Stamp -->
-                    <div class="pro-grid-2">
+                    <!-- Compact 3-Col Row: Category Badge + Location & Date + Big Stat Callout -->
+                    <div class="pro-grid-3">
                       <div class="wp-field-wrap" style="margin:0 !important;">
-                        <label class="label-sm" for="static-edit-badge">Category Badge</label>
+                        <label class="label-sm" for="static-edit-badge">Badge</label>
                         <input type="text" id="static-edit-badge" class="wp-input" maxlength="16" placeholder="NEWS" />
                       </div>
                       <div class="wp-field-wrap" style="margin:0 !important;">
                         <label class="label-sm" for="static-edit-stamp">Location · Date</label>
                         <input type="text" id="static-edit-stamp" class="wp-input" maxlength="60" placeholder="Helsinki · 30 Nov" />
+                      </div>
+                      <div class="wp-field-wrap" style="margin:0 !important;">
+                        <label class="label-sm" for="static-edit-stat">Big Stat</label>
+                        <input type="text" id="static-edit-stat" class="wp-input" maxlength="20" placeholder="-22°C / 6 SPOTS" />
                       </div>
                     </div>
 
@@ -2005,41 +2018,49 @@
                     <div class="wp-field-wrap">
                       <div class="wp-field-label-row">
                         <label class="label-sm" for="static-edit-cta">Footer CTA (Optional)</label>
-                        <select id="static-edit-cta-color" class="wp-input" style="width:auto;padding:2px 8px;font-size:0.74rem;height:auto;font-weight:600;cursor:pointer;background:#061224;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">
+                        <div class="pro-color-swatches" data-color-for="static-edit-cta-color">
+                          <button type="button" class="pro-swatch active" data-color="white" title="White" style="background:#FFFFFF;"></button>
+                          <button type="button" class="pro-swatch" data-color="blue" title="Nordic Blue" style="background:#00A3FF;"></button>
+                        </div>
+                        <select id="static-edit-cta-color" class="wp-input" style="display:none;">
                           <option value="white" selected>White</option>
                           <option value="blue">Blue</option>
                         </select>
                       </div>
                       <input type="text" id="static-edit-cta" class="wp-input" placeholder="DISCOVER MORE AT ILOVEFINLAND.NET" />
-                      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
-                        <button type="button" class="btn btn-ghost btn-xs btn-preset-static-cta" data-cta="DISCOVER MORE AT ILOVEFINLAND.NET" style="font-size:0.7rem;padding:3px 8px;">+ Discover More</button>
-                        <button type="button" class="btn btn-ghost btn-xs btn-preset-static-cta" data-cta="READ FULL GUIDE • ILOVEFINLAND.NET" style="font-size:0.7rem;padding:3px 8px;">+ Read Guide</button>
-                        <button type="button" class="btn btn-ghost btn-xs btn-preset-static-cta" data-cta="" style="font-size:0.7rem;padding:3px 8px;">Clear</button>
+                      <div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-ghost btn-xs btn-preset-static-cta" data-cta="DISCOVER MORE AT ILOVEFINLAND.NET" style="font-size:0.68rem;padding:2px 7px;">+ Discover More</button>
+                        <button type="button" class="btn btn-ghost btn-xs btn-preset-static-cta" data-cta="READ FULL GUIDE • ILOVEFINLAND.NET" style="font-size:0.68rem;padding:2px 7px;">+ Read Guide</button>
+                        <button type="button" class="btn btn-ghost btn-xs btn-preset-static-cta" data-cta="" style="font-size:0.68rem;padding:2px 7px;">Clear</button>
                       </div>
                     </div>
 
-                    <!-- Caption & Hashtags -->
-                    <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:12px;margin-top:6px;">
+                    <!-- Post Caption (Hashtags live directly inside Caption — zero redundant Hashtags box!) -->
+                    <div style="border-top:1px solid rgba(255,255,255,0.07);padding-top:10px;margin-top:4px;">
                       <div class="wp-field-wrap">
                         <div class="wp-field-label-row">
-                          <label class="label-sm" for="static-edit-caption">Post Caption</label>
-                          <button type="button" id="btn-copy-caption-and-tags" class="btn-copy-field" title="Copy Caption + Hashtags together for Instagram/Facebook" style="color:#7DD3FC;border-color:rgba(56,189,248,0.32);">Copy Caption + Tags</button>
+                          <label class="label-sm" for="static-edit-caption">Post Caption &amp; Hashtags</label>
+                          <button type="button" id="btn-copy-caption-and-tags" class="btn-copy-field" title="Copy Post Caption &amp; Hashtags for Instagram/Facebook" style="color:#7DD3FC;border-color:rgba(56,189,248,0.32);">Copy Caption</button>
                         </div>
-                        <textarea id="static-edit-caption" class="wp-textarea" rows="5" style="line-height:1.5;font-size:0.86rem;"></textarea>
+                        <textarea id="static-edit-caption" class="wp-textarea" rows="5" style="line-height:1.5;font-size:0.82rem;"></textarea>
                       </div>
 
-                      <div class="wp-field-wrap">
-                        <div class="wp-field-label-row">
-                          <label class="label-sm" for="static-edit-hashtags">Hashtags (<span id="static-hashtag-count">0</span>/5)</label>
-                        </div>
-                        <input type="text" id="static-edit-hashtags" class="wp-input" />
-                        <div id="static-hashtags-pills" class="hashtag-list" style="margin-top:6px;"></div>
+                      <!-- Hidden compatibility hooks for legacy JS -->
+                      <div style="display:none;" aria-hidden="true">
+                        <span id="static-hashtag-count">0</span>
+                        <input type="hidden" id="static-edit-hashtags" />
+                        <div id="static-hashtags-pills"></div>
                       </div>
 
-                      <button type="button" id="btn-claude-caption-bottom" class="btn btn-claude btn-sm" style="gap:5px;width:100%;justify-content:center;" title="Polish Caption &amp; Hashtags with Google Gemini (Free Tier)">
-                        <svg class="lucide" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 5.6L20 10l-5.6 2.4L12 18l-2.4-5.6L4 10l5.6-2.4z"></path></svg>
-                        <span>Polish Caption with Gemini</span>
-                      </button>
+                      <div class="pro-grid-2" style="margin-bottom:0;">
+                        <button type="button" id="btn-claude-caption-bottom" class="btn btn-claude btn-sm" style="gap:5px;width:100%;justify-content:center;font-size:0.75rem;" title="Polish Caption with Google Gemini ($0)">
+                          <svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l2.4 5.6L20 10l-5.6 2.4L12 18l-2.4-5.6L4 10l5.6-2.4z"></path></svg>
+                          <span>Polish Caption</span>
+                        </button>
+                        <button type="button" id="btn-translate-post-lang" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;font-size:0.75rem;border:1px solid rgba(56,189,248,0.32);color:#7DD3FC;background:rgba(6,18,36,0.9);font-weight:600;" title="Translate Post Headline &amp; Caption between English and Finnish ($0)">
+                          EN ↔ FI Translate
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -3398,8 +3419,8 @@
   </div>
 
   <script src="/reel-player.js?v=55.0"></script>
-  <script src="/reel-studio.js?v=145.0"></script>
-  <script src="/app.js?v=145.0"></script>
+  <script src="/reel-studio.js?v=146.0"></script>
+  <script src="/app.js?v=146.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

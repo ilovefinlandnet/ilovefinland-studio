@@ -1536,6 +1536,7 @@
     const curFilter = (ig.photo_filter || "original").toLowerCase();
     document.querySelectorAll("#static-filter-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.filter === curFilter));
     if ($("static-edit-stamp")) $("static-edit-stamp").value = ig.location_date_stamp || "";
+    if ($("static-edit-stat")) $("static-edit-stat").value = ig.stat_callout || "";
     const curFont = (ig.font_family || "sans").toLowerCase();
     document.querySelectorAll("#static-font-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.font === curFont));
     const curCase = (ig.text_case || "normal").toLowerCase();
@@ -2202,6 +2203,20 @@
           badgeY = Math.min(h * 0.94 - estimatedHeadlinesHeight, has3Lines ? h * 0.63 : h * 0.69);
         }
         badgeY += Number(ig.text_y_offset || 0);
+
+        // Optional Big Stat / Number Callout (e.g. "-22°C", "6 SPOTS", "FREE") right above the badge
+        const statTxt = (ig.stat_callout || "").trim().toUpperCase();
+        if (statTxt) {
+          ctx45.save();
+          const statSize = Math.round(96 * fontScale);
+          ctx45.font = `900 ${statSize}px ${fontStack}`;
+          ctx45.textAlign = textAlignMode;
+          ctx45.fillStyle = "#38BDF8";
+          ctx45.shadowColor = "rgba(0, 20, 60, 0.85)";
+          ctx45.shadowBlur = 14;
+          ctx45.fillText(statTxt, anchorX, badgeY - Math.round(22 * fontScale));
+          ctx45.restore();
+        }
 
         if (badgeText) {
           const bStyle = (ig.badge_style || "blue").toLowerCase();
@@ -7947,6 +7962,7 @@
           card_darkness: parseInt($("static-edit-darkness")?.value ?? "75", 10),
           photo_filter: document.querySelector("#static-filter-seg .pro-seg-btn.active")?.dataset.filter || "original",
           location_date_stamp: $("static-edit-stamp")?.value || "",
+          stat_callout: $("static-edit-stat")?.value || "",
           font_family: document.querySelector("#static-font-seg .pro-seg-btn.active")?.dataset.font || "sans",
           text_case: document.querySelector("#static-case-seg .pro-seg-btn.active")?.dataset.case || "normal",
           text_y_offset: parseInt($("static-edit-yoffset")?.value || "0", 10) || 0,
@@ -7990,16 +8006,14 @@
       }
     });
 
-    // v142.0 Pro Social Post Upgrades: Copy All (Caption+Hashtags), Direct Drag-to-Reframe on Canvas, Carousel Brand BG & Auto-Save
+    // v146.0 Copy Caption directly (hashtags already live inside Caption — no duplicate tags!)
     $("btn-copy-caption-and-tags")?.addEventListener("click", () => {
       const cap = ($("static-edit-caption")?.value || "").trim();
-      const tags = ($("static-edit-hashtags")?.value || "").trim();
-      const combined = [cap, tags].filter(Boolean).join("\n\n");
-      if (!combined) {
+      if (!cap) {
         showToast("Nothing to copy yet.", "warning");
         return;
       }
-      copyToClipboard(combined, $("btn-copy-caption-and-tags"), "Copied All!");
+      copyToClipboard(cap, $("btn-copy-caption-and-tags"), "Copied!");
     });
 
     // Direct drag-to-reframe on 1080x1350 Single Post & Carousel canvases (mouse + touch)
@@ -8144,6 +8158,7 @@
             card_darkness: parseInt($("static-edit-darkness")?.value ?? "75", 10),
             photo_filter: document.querySelector("#static-filter-seg .pro-seg-btn.active")?.dataset.filter || "original",
             location_date_stamp: $("static-edit-stamp")?.value || "",
+          stat_callout: $("static-edit-stat")?.value || "",
           };
           await api("/api/package/adjust-static-post", {
             method: "POST",
@@ -8294,6 +8309,145 @@
       if (currentStaticPost) currentStaticPost.location_date_stamp = $("static-edit-stamp").value || "";
       drawStaticPostCanvases(currentStaticPost);
       scheduleSocialAutoSave();
+    });
+
+    // v146.0 Big Stat Callout, 1-Click Export All Formats (.ZIP) & EN ↔ FI Translator
+    $("static-edit-stat")?.addEventListener("input", () => {
+      if (currentStaticPost) currentStaticPost.stat_callout = $("static-edit-stat").value || "";
+      drawStaticPostCanvases(currentStaticPost);
+      scheduleSocialAutoSave();
+    });
+
+    let lastPostLang = "en";
+    $("btn-translate-post-lang")?.addEventListener("click", async () => {
+      const btn = $("btn-translate-post-lang");
+      const nextLang = lastPostLang === "en" ? "fi" : "en";
+      const orig = btn ? btn.textContent : "";
+      if (btn) { btn.disabled = true; btn.textContent = nextLang === "fi" ? "Translating → FI…" : "Translating → EN…"; }
+      try {
+        const res = await api("/api/package/translate-post", {
+          method: "POST",
+          body: JSON.stringify({
+            target_lang: nextLang,
+            badge_text: $("static-edit-badge")?.value || "",
+            headline_line1: $("static-edit-line1")?.value || "",
+            headline_line2: $("static-edit-line2")?.value || "",
+            headline_line3: $("static-edit-line3")?.value || "",
+            location_date_stamp: $("static-edit-stamp")?.value || "",
+            caption: $("static-edit-caption")?.value || "",
+          }),
+        });
+        const t = res?.translated;
+        if (t) {
+          pushD1History();
+          if ($("static-edit-badge") && t.badge_text != null) $("static-edit-badge").value = t.badge_text;
+          if ($("static-edit-line1") && t.headline_line1 != null) $("static-edit-line1").value = t.headline_line1;
+          if ($("static-edit-line2") && t.headline_line2 != null) $("static-edit-line2").value = t.headline_line2;
+          if ($("static-edit-line3") && t.headline_line3 != null) $("static-edit-line3").value = t.headline_line3;
+          if ($("static-edit-stamp") && t.location_date_stamp != null) $("static-edit-stamp").value = t.location_date_stamp;
+          if ($("static-edit-caption") && t.caption != null) $("static-edit-caption").value = t.caption;
+          if (currentStaticPost) {
+            currentStaticPost.location_date_stamp = $("static-edit-stamp")?.value || "";
+          }
+          lastPostLang = nextLang;
+          updateStaticPostLive();
+          pushD1History();
+          scheduleSocialAutoSave();
+          showToast(nextLang === "fi" ? "Translated post to Finnish (FI)." : "Translated post to English (EN).", "success");
+        }
+      } catch (err) {
+        showToast(err.message || "Translation failed.", "warning");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = orig || "EN ↔ FI Translate"; }
+      }
+    });
+
+    $("btn-dl-static-all-zip")?.addEventListener("click", async () => {
+      const btn = $("btn-dl-static-all-zip");
+      const orig = btn ? btn.textContent : "";
+      if (btn) { btn.disabled = true; btn.textContent = "…"; }
+      try {
+        const cFeed = $("static-post-canvas");
+        const cStory = $("static-crop-canvas");
+        const cFb = $("static-fb-canvas");
+        const capTxt = ($("static-edit-caption")?.value || "").trim();
+        const toBytes = (canvas) => {
+          const b64 = canvas.toDataURL("image/jpeg", 0.94).split(",")[1];
+          const bin = atob(b64);
+          const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          return arr;
+        };
+        const files = [];
+        if (cFeed) files.push({ name: "ilovefinland-feed-4x5.jpg", data: toBytes(cFeed) });
+        if (cStory) files.push({ name: "ilovefinland-story-9x16.jpg", data: toBytes(cStory) });
+        if (cFb) files.push({ name: "ilovefinland-facebook.jpg", data: toBytes(cFb) });
+        files.push({ name: "caption.txt", data: new TextEncoder().encode(capTxt || "ILoveFinland.net") });
+
+        // Lightweight pure-JS STORE ZIP builder (zero external dependencies)
+        const crcTable = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+          crcTable[n] = c >>> 0;
+        }
+        const crc32 = (bytes) => {
+          let c = 0xffffffff;
+          for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+          return (c ^ 0xffffffff) >>> 0;
+        };
+        const chunks = [];
+        const central = [];
+        let offset = 0;
+        files.forEach((f) => {
+          const nameBytes = new TextEncoder().encode(f.name);
+          const crc = crc32(f.data);
+          const lh = new ArrayBuffer(30);
+          const lv = new DataView(lh);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, f.data.length, true);
+          lv.setUint32(22, f.data.length, true);
+          lv.setUint16(26, nameBytes.length, true);
+          chunks.push(new Uint8Array(lh), nameBytes, f.data);
+
+          const ch = new ArrayBuffer(46);
+          const cv = new DataView(ch);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, f.data.length, true);
+          cv.setUint32(24, f.data.length, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint32(42, offset, true);
+          central.push(new Uint8Array(ch), nameBytes);
+          offset += 30 + nameBytes.length + f.data.length;
+        });
+        const cdSize = central.reduce((s, a) => s + a.length, 0);
+        const eocd = new ArrayBuffer(22);
+        const ev = new DataView(eocd);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(8, files.length, true);
+        ev.setUint16(10, files.length, true);
+        ev.setUint32(12, cdSize, true);
+        ev.setUint32(16, offset, true);
+        const blob = new Blob([...chunks, ...central, new Uint8Array(eocd)], { type: "application/zip" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `ilovefinland-post-pack-${Date.now()}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast("Downloaded Feed + Story + Facebook + Caption (.ZIP)!", "success");
+      } catch (err) {
+        showToast(`ZIP export error: ${err.message}`, "error");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = orig || "ZIP"; }
+      }
     });
 
     // v145.0 Pro Creative Suite Wiring: Fonts, Case, Badge Style, Accent Bar, Text Y, Lightroom Sliders, Flip, Logo Pos, Credit Pill & 1-Click Brand Presets

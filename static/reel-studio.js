@@ -650,6 +650,88 @@
         }
       });
 
+      // v146.0 Cinematic Letterbox Bars (2.35:1) Toggle & 2s ILoveFinland Brand Outro
+      document.getElementById("btn-reel-cinematic-toggle")?.addEventListener("click", () => {
+        const stage = document.getElementById("reel-preview-canvas")?.parentElement || document.querySelector(".reel-canvas-wrap");
+        if (!stage) return;
+        let bars = document.getElementById("reel-cinematic-bars");
+        const stateEl = document.getElementById("reel-cinematic-state");
+        if (!bars) {
+          stage.style.position = "relative";
+          bars = document.createElement("div");
+          bars.id = "reel-cinematic-bars";
+          bars.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:11;display:flex;flex-direction:column;justify-content:space-between;border-radius:12px;overflow:hidden;";
+          bars.innerHTML = `<div style="height:11%;background:#000000;"></div><div style="height:11%;background:#000000;"></div>`;
+          stage.appendChild(bars);
+          if (stateEl) { stateEl.textContent = "ON"; stateEl.style.color = "#38BDF8"; }
+        } else {
+          const isHidden = bars.classList.toggle("hidden");
+          if (stateEl) {
+            stateEl.textContent = isHidden ? "OFF" : "ON";
+            stateEl.style.color = isHidden ? "#94A3B8" : "#38BDF8";
+          }
+        }
+      });
+
+      document.getElementById("btn-reel-add-outro")?.addEventListener("click", async () => {
+        if (!this.project) return;
+        const btn = document.getElementById("btn-reel-add-outro");
+        const orig = btn ? btn.innerHTML : "";
+        if (btn) { btn.disabled = true; btn.textContent = "Appending…"; }
+        try {
+          const resp = await fetch("/api/brand-bg/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ style_id: "nordic-navy", topic: "ILoveFinland.net" }),
+          });
+          const res = await resp.json();
+          if (!resp.ok || !res.url) throw new Error(res.error || "Could not create outro card.");
+          const startTime = this.getTotalDuration();
+          const itemId = `outro_${Date.now()}`;
+          this.project.media_pool = this.project.media_pool || [];
+          this.project.media_pool.push({ id: itemId, type: "image", url: res.url, filename: "ILF Brand Outro.jpg", duration: 2.0 });
+          this.project.clips = this.project.clips || [];
+          this.project.clips.push({
+            id: `clip_outro_${Date.now()}`,
+            media_id: itemId,
+            type: "image",
+            url: res.url,
+            filename: "ILF Brand Outro.jpg",
+            start_time: startTime,
+            duration: 2.0,
+            trim_start: 0,
+            trim_end: 2.0,
+            zoom: 1.03,
+            pan_x: 0,
+            pan_y: 0,
+            filter: "none",
+            transition_in: "fade",
+            transition_duration: 0.4,
+          });
+          this.project.text_overlays = this.project.text_overlays || [];
+          this.project.text_overlays.push({
+            id: `txt_outro_${Date.now()}`,
+            text: "ILoveFinland.net",
+            start_time: Number((startTime + 0.15).toFixed(2)),
+            duration: 1.8,
+            x: 50,
+            y: 52,
+            font_size: 62,
+            color: "#FFFFFF",
+            bg_color: "transparent",
+            font_weight: "800",
+          });
+          if (typeof this.renderMediaPool === "function") this.renderMediaPool();
+          if (typeof this.renderTimeline === "function") this.renderTimeline();
+          if (typeof this.syncPlayerState === "function") this.syncPlayerState();
+          this.notify("Appended 2s ILoveFinland Brand Outro to timeline.", "success");
+        } catch (err) {
+          this.notify(`Outro error: ${err.message}`, "error");
+        } finally {
+          if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+        }
+      });
+
       // v144.0 1-Click Auto-Build 15s Narrated Reel ($0)
       document.getElementById("btn-reel-autopilot")?.addEventListener("click", async () => {
         if (!this.project) return;
