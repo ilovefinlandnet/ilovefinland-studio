@@ -469,6 +469,7 @@ def _call_gemini_generate(
     expect_json: bool = False,
     temperature: float = 0.35,
     max_output_tokens: int = 2048,
+    fast_first: bool = False,
 ) -> Tuple[Optional[str], Optional[str], Optional[Dict[str, Any]]]:
     """
     Call Google AI Studio Gemini generateContent API using dynamically discovered free-tier models.
@@ -488,6 +489,13 @@ def _call_gemini_generate(
     for fb in discovery.get("fallback_models", []):
         if fb not in models_to_try:
             models_to_try.append(fb)
+    if fast_first and models_to_try:
+        # Prioritize ultra-fast flash-lite for ~1s live classroom responses, falling back to full flash
+        lite_models = [m for m in models_to_try if "flash-lite" in m.lower()]
+        other_models = [m for m in models_to_try if "flash-lite" not in m.lower()]
+        if not lite_models:
+            lite_models = ["models/gemini-2.5-flash-lite"]
+        models_to_try = lite_models + other_models
 
     if not models_to_try:
         return None, None, {
@@ -622,14 +630,15 @@ def _build_system_prompt(mode: str, level: str, roast_mode: bool = True) -> str:
 
     if mode == "quick_class":
         return base + (
-            "\nQUICK CLASSROOM MODE IS ON. The learner is in a live Finnish class and needs an ultra-fast, scannable response.\n"
+            "\nQUICK CLASSROOM MODE IS ON. The learner is sitting in a live Finnish A1–A2 class and needs an instant, 2-second scannable reply.\n"
             "Format your response EXACTLY like this (short, clear, zero fluff):\n"
-            "🇫🇮 Question: <Finnish question or key sentence>\n"
-            "🇬🇧 English: <clear English meaning>\n"
-            "🇫🇮 Answer: <short beginner A1 Finnish answer>\n"
-            "🇬🇧 Meaning: <English meaning of the answer>\n"
-            "If the learner uploaded a picture AND audio, answer the spoken question using what is visible in the picture.\n"
-            "Keep the whole reply concise so it can be read in 3 seconds."
+            "**Heard (FI):** <what the teacher said or asked in Finnish>\n"
+            "**English:** <clear English meaning>\n"
+            "**Say this (A1/A2):** <short, natural school-grade Finnish answer the student can say right now>\n"
+            "**Spoken option:** <casual Helsinki spoken equivalent if different>\n"
+            "**Meaning:** <English meaning of the answer>\n"
+            "If the learner uploaded a worksheet photo AND audio, answer the teacher's spoken question using what is visible in the photo.\n"
+            "Keep the entire reply ultra-concise (under 55 words)."
         )
 
     if mode == "teacher_recording":
@@ -830,8 +839,9 @@ def handle_ask(payload: Dict[str, Any], db_path: str = FINNISH_LAB_DB_PATH) -> T
         system_instruction=system_prompt,
         contents=contents,
         expect_json=False,
-        temperature=0.2 if mode == "live_translate" else (0.35 if mode in ("quick_class", "teacher_recording", "homework_check") else (0.65 if roast_mode else 0.45)),
-        max_output_tokens=450 if mode == "live_translate" else 2200,
+        temperature=0.2 if mode in ("live_translate", "quick_class") else (0.35 if mode in ("teacher_recording", "homework_check") else (0.65 if roast_mode else 0.45)),
+        max_output_tokens=320 if mode in ("live_translate", "quick_class") else 2200,
+        fast_first=(mode in ("live_translate", "quick_class")),
     )
 
     if ai_err:
