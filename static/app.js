@@ -9073,6 +9073,50 @@ ${content}`;
     });
 
     // Replacement photo upload for Article (auto-syncs to 1080x1350 Post & auto-fills alt text + Photo: credit)
+    const triedWikiPhotosByPkg = {};
+    const fetchNextWikiPhoto = async (triggerBtn) => {
+      if (!currentPackageId) return;
+      const btn = triggerBtn || $("btn-next-wiki-photo");
+      const origText = btn ? btn.textContent : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Finding…";
+      }
+      try {
+        const tried = triedWikiPhotosByPkg[currentPackageId] || [];
+        const curVerNum = selectedVersion || (bundle ? bundle.package.current_version : 1);
+        const res = await api("/api/package/next-photo", {
+          method: "POST",
+          body: JSON.stringify({
+            package_id: currentPackageId,
+            version: curVerNum,
+            exclude_ids: tried,
+          }),
+        });
+        const newFeat = res?.featured_image;
+        if (newFeat) {
+          if (newFeat.id && !tried.includes(newFeat.id)) tried.push(newFeat.id);
+          if (newFeat.url && !tried.includes(newFeat.url)) tried.push(newFeat.url);
+          triedWikiPhotosByPkg[currentPackageId] = tried.slice(-12);
+        }
+        try {
+          if (currentPackageId) localStorage.removeItem(`ilf_d1_photo_${currentPackageId}`);
+        } catch (_) {}
+        await loadPackage(currentPackageId);
+        showToast("Updated photo from Wikimedia Commons.", "success");
+      } catch (err) {
+        showToast(err.message || "Could not find another photo right now.", "warning");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText || "Next Photo";
+        }
+      }
+    };
+
+    $("btn-next-wiki-photo")?.addEventListener("click", () => fetchNextWikiPhoto($("btn-next-wiki-photo")));
+    $("btn-empty-find-photo")?.addEventListener("click", () => fetchNextWikiPhoto($("btn-empty-find-photo")));
+
     $("input-upload-featured")?.addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file || !currentPackageId) return;

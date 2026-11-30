@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "140.0",
+                    "app_version": "140.1",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -2577,6 +2577,62 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 bundle = upload_featured_image(pkg_id, image_data=img_data, author=user, db_path=db_path)
                 bundle["integrations"] = INTEGRATIONS_STATUS
                 self._send_json(bundle)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/package/next-photo":
+            pkg_id = int(body.get("package_id", 0))
+            exclude_ids = list(body.get("exclude_ids") or [])
+            try:
+                cur_bundle = get_package_bundle(pkg_id, db_path=db_path)
+                if not cur_bundle:
+                    self._send_json({"error": f"Package {pkg_id} not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                cur_v = int(body.get("version") or cur_bundle["package"].get("current_version") or 1)
+                ver_obj = next((v for v in cur_bundle.get("versions", []) if v.get("version") == cur_v), cur_bundle.get("versions", [])[-1])
+                art = ver_obj.get("article") or {}
+                cur_feat = art.get("featured_image") or {}
+                if cur_feat.get("id"):
+                    exclude_ids.append(cur_feat["id"])
+                if cur_feat.get("url"):
+                    exclude_ids.append(cur_feat["url"])
+
+                import wikimedia_photo_finder
+                from pathlib import Path as _Path
+                uploads_dir = _Path(resolve_uploads_dir())
+                static_uploads = _Path(STATIC_DIR) / "assets" / "uploads"
+                topic_str = (art.get("headline") or cur_bundle["package"].get("title") or "Finland").strip()
+                auto_photo = wikimedia_photo_finder.find_and_cache_wikimedia_photo(
+                    topic=topic_str,
+                    uploads_dir=uploads_dir,
+                    static_uploads_dir=static_uploads,
+                    section=art.get("section") or "",
+                    category=art.get("category") or "",
+                    city=art.get("city_location") or "",
+                    summary=art.get("short_description") or "",
+                    exclude_ids=exclude_ids,
+                )
+                if not auto_photo or not auto_photo.get("url"):
+                    # If all unique candidates were exhausted, retry without exclusions to wrap around cleanly
+                    auto_photo = wikimedia_photo_finder.find_and_cache_wikimedia_photo(
+                        topic=topic_str,
+                        uploads_dir=uploads_dir,
+                        static_uploads_dir=static_uploads,
+                        section=art.get("section") or "",
+                        category=art.get("category") or "",
+                        city=art.get("city_location") or "",
+                        summary=art.get("short_description") or "",
+                        exclude_ids=[],
+                    )
+                if not auto_photo or not auto_photo.get("url"):
+                    self._send_json({"error": "No matching Wikimedia photo found right now. Try uploading your own."}, status=HTTPStatus.NOT_FOUND)
+                    return
+
+                updated_bundle = upload_featured_image(pkg_id, image_data=auto_photo, author=user, db_path=db_path)
+                updated_bundle["featured_image"] = auto_photo
+                updated_bundle["integrations"] = INTEGRATIONS_STATUS
+                self._send_json(updated_bundle)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
             return

@@ -1454,7 +1454,10 @@
                                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                               </div>
                               <div class="empty-photo-title">No Image Uploaded</div>
-                              <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('input-upload-featured').click()">Upload Photo</button>
+                              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('input-upload-featured').click()">Upload Photo</button>
+                                <button type="button" id="btn-empty-find-photo" class="btn btn-secondary btn-sm">Find Photo</button>
+                              </div>
                             </div>
 
                             <div id="wp-feat-img-wrap">
@@ -1464,6 +1467,7 @@
                                   <span>Replace</span>
                                   <input type="file" id="input-upload-featured" accept="image/jpeg,image/png,image/webp" style="display:none;" />
                                 </label>
+                                <button type="button" id="btn-next-wiki-photo" class="btn btn-secondary btn-xs" title="Cycle to another free Wikimedia Commons Finland photo" style="padding:6px 10px;border:1px solid rgba(56,189,248,0.35);color:#7DD3FC;background:rgba(6,18,36,0.85);font-weight:600;">Next Photo</button>
                                 <button type="button" id="btn-quick-ai-photo" class="btn btn-ghost btn-xs" style="padding:6px 9px;">Archive</button>
                                 <button type="button" class="btn btn-ghost btn-xs" id="btn-save-photos-featured" style="padding:6px 9px;">Save</button>
                                 <button type="button" class="btn btn-ghost btn-xs btn-download-img" data-format="jpeg" id="btn-dl-jpeg" style="padding:6px 9px;">JPG</button>
@@ -3177,7 +3181,7 @@
 
   <script src="/reel-player.js?v=55.0"></script>
   <script src="/reel-studio.js?v=135.0"></script>
-  <script src="/app.js?v=140.0"></script>
+  <script src="/app.js?v=140.1"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

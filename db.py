@@ -3505,6 +3505,7 @@ def create_assignment(
                 section=article.get("section") or section or "",
                 category=article.get("category") or category or "",
                 city=article.get("city_location") or "",
+                summary=article.get("short_description") or instructions.strip(),
             )
             if auto_photo and auto_photo.get("url"):
                 article["featured_image"] = auto_photo
