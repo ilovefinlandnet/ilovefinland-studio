@@ -1457,6 +1457,7 @@
                               <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
                                 <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('input-upload-featured').click()">Upload Photo</button>
                                 <button type="button" id="btn-empty-find-photo" class="btn btn-secondary btn-sm">Find Photo</button>
+                                <button type="button" id="btn-empty-brand-bg" class="btn btn-ghost btn-sm">Brand BG</button>
                               </div>
                             </div>
 
@@ -1468,6 +1469,7 @@
                                   <input type="file" id="input-upload-featured" accept="image/jpeg,image/png,image/webp" style="display:none;" />
                                 </label>
                                 <button type="button" id="btn-next-wiki-photo" class="btn btn-secondary btn-xs" title="Cycle to another free Wikimedia Commons Finland photo" style="padding:6px 10px;border:1px solid rgba(56,189,248,0.35);color:#7DD3FC;background:rgba(6,18,36,0.85);font-weight:600;">Next Photo</button>
+                                <button type="button" id="btn-use-brand-bg" class="btn btn-secondary btn-xs" title="Apply or cycle clean text-free ILoveFinland Brand Background (4 Nordic styles)" style="padding:6px 10px;border:1px solid rgba(125,211,252,0.28);color:#E2E8F0;background:rgba(6,25,66,0.92);font-weight:600;">Brand BG</button>
                                 <button type="button" id="btn-quick-ai-photo" class="btn btn-ghost btn-xs" style="padding:6px 9px;">Archive</button>
                                 <button type="button" class="btn btn-ghost btn-xs" id="btn-save-photos-featured" style="padding:6px 9px;">Save</button>
                                 <button type="button" class="btn btn-ghost btn-xs btn-download-img" data-format="jpeg" id="btn-dl-jpeg" style="padding:6px 9px;">JPG</button>
@@ -1890,9 +1892,12 @@
                         <label class="label-sm" style="margin:0;color:#FFFFFF;font-weight:600;">Background Photo</label>
                         <span id="static-photo-status-badge" class="badge badge-alert">No Photo</span>
                       </div>
-                      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                         <button type="button" id="btn-upload-post-photo" class="btn btn-primary btn-sm" onclick="document.getElementById('input-upload-post-photo').click()" style="background:#029CD8;border:none;color:#FFFFFF;font-weight:600;">
                           Replace Photo
+                        </button>
+                        <button type="button" id="btn-social-brand-bg" class="btn btn-secondary btn-sm" title="Apply or cycle clean text-free ILoveFinland Brand Background" style="border:1px solid rgba(125,211,252,0.28);color:#E2E8F0;background:rgba(6,25,66,0.92);font-weight:600;">
+                          Brand BG
                         </button>
                         <input type="file" id="input-upload-post-photo" accept="image/jpeg,image/png,image/webp" style="display:none;" />
                         <span id="static-post-photo-name" class="hint-text" style="margin:0;font-size:0.75rem;color:#B8C4D4;">No photo selected</span>
@@ -3181,7 +3186,7 @@
 
   <script src="/reel-player.js?v=55.0"></script>
   <script src="/reel-studio.js?v=135.0"></script>
-  <script src="/app.js?v=140.1"></script>
+  <script src="/app.js?v=141.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

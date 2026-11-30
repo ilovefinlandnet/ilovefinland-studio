@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "140.1",
+                    "app_version": "141.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -2631,6 +2631,39 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 updated_bundle = upload_featured_image(pkg_id, image_data=auto_photo, author=user, db_path=db_path)
                 updated_bundle["featured_image"] = auto_photo
+                updated_bundle["integrations"] = INTEGRATIONS_STATUS
+                self._send_json(updated_bundle)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/package/use-brand-bg":
+            pkg_id = int(body.get("package_id", 0))
+            requested_style = str(body.get("style_id") or "").strip()
+            try:
+                cur_bundle = get_package_bundle(pkg_id, db_path=db_path)
+                if not cur_bundle:
+                    self._send_json({"error": f"Package {pkg_id} not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                cur_v = int(body.get("version") or cur_bundle["package"].get("current_version") or 1)
+                ver_obj = next((v for v in cur_bundle.get("versions", []) if v.get("version") == cur_v), cur_bundle.get("versions", [])[-1])
+                art = ver_obj.get("article") or {}
+                cur_feat = art.get("featured_image") or {}
+
+                import brand_bg_generator
+                from pathlib import Path as _Path
+                style_id = requested_style or brand_bg_generator.next_brand_style_id(cur_feat.get("id") or "")
+                uploads_dir = _Path(resolve_uploads_dir())
+                static_uploads = _Path(STATIC_DIR) / "assets" / "uploads"
+                topic_str = (art.get("headline") or cur_bundle["package"].get("title") or "ILoveFinland News Update").strip()
+                brand_photo = brand_bg_generator.get_or_create_brand_background(
+                    style_id=style_id,
+                    uploads_dir=uploads_dir,
+                    static_uploads_dir=static_uploads,
+                    topic=topic_str,
+                )
+                updated_bundle = upload_featured_image(pkg_id, image_data=brand_photo, author=user, db_path=db_path)
+                updated_bundle["featured_image"] = brand_photo
                 updated_bundle["integrations"] = INTEGRATIONS_STATUS
                 self._send_json(updated_bundle)
             except Exception as exc:

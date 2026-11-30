@@ -9117,6 +9117,43 @@ ${content}`;
     $("btn-next-wiki-photo")?.addEventListener("click", () => fetchNextWikiPhoto($("btn-next-wiki-photo")));
     $("btn-empty-find-photo")?.addEventListener("click", () => fetchNextWikiPhoto($("btn-empty-find-photo")));
 
+    const applyBrandBackground = async (triggerBtn) => {
+      if (!currentPackageId) return;
+      const btn = triggerBtn || $("btn-use-brand-bg");
+      const origText = btn ? btn.textContent : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Applying…";
+      }
+      try {
+        const curVerNum = selectedVersion || (bundle ? bundle.package.current_version : 1);
+        const res = await api("/api/package/use-brand-bg", {
+          method: "POST",
+          body: JSON.stringify({
+            package_id: currentPackageId,
+            version: curVerNum,
+          }),
+        });
+        try {
+          if (currentPackageId) localStorage.removeItem(`ilf_d1_photo_${currentPackageId}`);
+        } catch (_) {}
+        await loadPackage(currentPackageId);
+        const styleName = res?.featured_image?.style_name || "Nordic Navy";
+        showToast(`Applied Brand Background: ${styleName}`, "success");
+      } catch (err) {
+        showToast(err.message || "Could not apply brand background.", "warning");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText || "Brand BG";
+        }
+      }
+    };
+
+    $("btn-use-brand-bg")?.addEventListener("click", () => applyBrandBackground($("btn-use-brand-bg")));
+    $("btn-empty-brand-bg")?.addEventListener("click", () => applyBrandBackground($("btn-empty-brand-bg")));
+    $("btn-social-brand-bg")?.addEventListener("click", () => applyBrandBackground($("btn-social-brand-bg")));
+
     $("input-upload-featured")?.addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file || !currentPackageId) return;
