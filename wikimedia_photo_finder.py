@@ -326,11 +326,13 @@ def _score_candidate(
     query_kws: List[str],
     det_city: str,
     allow_historical: bool = False,
+    season_hint: str = "",
 ) -> int:
     title_l = (cand.get("title") or "").lower()
     desc_l = (cand.get("description") or "").lower()
     cats_l = (cand.get("categories") or "").lower()
     date_s = str(cand.get("date_original") or "")
+    meta_all = f"{title_l} {desc_l} {cats_l} {date_s.lower()}"
 
     score = 0
     # 1. Headline keyword overlap (strongest signal of actual relevance)
@@ -356,7 +358,7 @@ def _score_candidate(
     # 3. City accuracy (+12 right city, -25 wrong Finnish city)
     if det_city:
         dc_l = det_city.lower()
-        if re.search(r"\b" + re.escape(dc_l) + r"\b", f"{title_l} {desc_l} {cats_l}"):
+        if re.search(r"\b" + re.escape(dc_l) + r"\b", meta_all):
             score += 12
         else:
             for other_c in _FINNISH_CITIES:
@@ -364,18 +366,30 @@ def _score_candidate(
                     score -= 25
                     break
 
-    # 4. Finland authenticity bonus
-    if any(tok in f"{title_l} {desc_l} {cats_l}" for tok in ("finland", "finnish", "suomi", "helsinki", "tampere", "turku", "oulu", "lapland", "espoo", "porvoo")):
+    # 4. Season awareness (prevent bright summer photos on Christmas/winter stories & vice versa)
+    if season_hint == "winter":
+        if any(w in meta_all for w in ("winter", "snow", "christmas", "joulu", "december", "january", "february", "talvi", "lights", "evening", "night")):
+            score += 10
+        if any(w in meta_all for w in ("summer", "july", "june", "august", "kesä", "-06-", "-07-", "-08-")):
+            score -= 18
+    elif season_hint == "summer":
+        if any(w in meta_all for w in ("summer", "july", "june", "august", "midsummer", "kesä")):
+            score += 10
+        if any(w in meta_all for w in ("winter", "snow", "talvi", "-12-", "-01-", "-02-")):
+            score -= 18
+
+    # 5. Finland authenticity bonus
+    if any(tok in meta_all for tok in ("finland", "finnish", "suomi", "helsinki", "tampere", "turku", "oulu", "lapland", "espoo", "porvoo")):
         score += 8
 
-    # 5. Modern photography preference
+    # 6. Modern photography preference
     if not allow_historical:
         if _MODERN_YEAR_RE.search(date_s) or _MODERN_YEAR_RE.search(title_l):
             score += 6
         elif _OLD_YEAR_RE.search(date_s):
             score -= 30
 
-    # 6. Editorial framing & crisp resolution bonus
+    # 7. Editorial framing & crisp resolution bonus
     w = int(cand.get("width") or 0)
     h = int(cand.get("height") or 0)
     ratio = w / max(h, 1)
@@ -384,9 +398,9 @@ def _score_candidate(
     if w >= 1400:
         score += 4
 
-    # 7. Wikipedia curated lead image bonus
+    # 8. Wikipedia curated lead image bonus
     if cand.get("is_wiki_lead"):
-        score += 20
+        score += 22
 
     return score
 
@@ -665,7 +679,13 @@ def find_and_cache_wikimedia_photo(
 ) -> Optional[Dict[str, Any]]:
     """Find the most relevant free ($0) CC-licensed Finland photo and cache it locally."""
     excluded = {str(x).strip() for x in (exclude_ids or []) if x}
-    allow_historical = bool(re.search(r"\b(history|historical|archive|century|19[0-8]\d|18\d\d|war|independence 1917|heritage)\b", f"{topic} {summary}", re.I))
+    blob = f"{topic} {summary}"
+    allow_historical = bool(re.search(r"\b(history|historical|archive|century|19[0-8]\d|18\d\d|war|independence 1917|heritage)\b", blob, re.I))
+    season_hint = ""
+    if re.search(r"\b(christmas|winter|snow|snowfall|frost|freezing|december|january|february|santa|aurora|light walk|lux helsinki|new year)\b", blob, re.I):
+        season_hint = "winter"
+    elif re.search(r"\b(summer|midsummer|juhannus|july|august|beach|heatwave)\b", blob, re.I):
+        season_hint = "summer"
 
     queries, headline_kws, det_city = _build_search_queries(
         topic=topic,
@@ -687,14 +707,42 @@ def find_and_cache_wikimedia_photo(
             return
         seen_digests.add(d)
         q_kws = [k.lower() for k in _extract_keywords(q_used)]
-        sc = _score_candidate(cand, headline_kws=headline_kws, query_kws=q_kws, det_city=det_city, allow_historical=allow_historical)
+        sc = _score_candidate(
+            cand,
+            headline_kws=headline_kws,
+            query_kws=q_kws,
+            det_city=det_city,
+            allow_historical=allow_historical,
+            season_hint=season_hint,
+        )
         scored_pool.append((sc, cand, q_used))
 
-    # Tier 1: Wikipedia human-curated lead image for the primary query (great for landmarks, cities, dishes, people)
-    if queries:
-        lead = _search_wikipedia_lead_photo(queries[0], allow_historical=allow_historical)
+    # Tier 1: Wikipedia human-curated lead image (try crisp 2-word entity like "Turku Cathedral" first, then full primary query)
+    wiki_lead_queries: List[str] = []
+    if custom_query and custom_query.strip():
+        wiki_lead_queries.append(custom_query.strip())
+    else:
+        raw_kws = _extract_keywords(topic)
+        if len(raw_kws) >= 2:
+            wiki_lead_queries.append(" ".join(raw_kws[:2]))
+        if queries and queries[0] not in wiki_lead_queries:
+            wiki_lead_queries.append(queries[0])
+
+    for wq in wiki_lead_queries[:2]:
+        lead = _search_wikipedia_lead_photo(wq, allow_historical=allow_historical)
         if lead:
-            _add_candidate(lead, queries[0])
+            _add_candidate(lead, wq)
+            break
+
+    # Also ensure the crisp 2-word entity (+ season if winter) is searched on Commons when not custom_query
+    if not custom_query:
+        raw_kws = _extract_keywords(topic)
+        if len(raw_kws) >= 2:
+            entity_2 = " ".join(raw_kws[:2])
+            if season_hint == "winter" and "winter" not in entity_2.lower():
+                queries.insert(0, f"{entity_2} winter")
+            if entity_2 not in queries:
+                queries.insert(1 if season_hint == "winter" else 0, entity_2)
 
     # Tier 2: Relevance-scored Wikimedia Commons search across top queries
     for idx, q in enumerate(queries[:4]):
