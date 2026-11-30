@@ -1324,19 +1324,19 @@
         const hasAlt = Boolean(($("wp-field-img-alt")?.value || "").trim());
         const hasCred = Boolean(($("wp-field-img-credit")?.value || "").trim());
         if (hasImage && hasAlt && hasCred) {
-          pill.style.background = "rgba(16,185,129,0.14)";
-          pill.style.borderColor = "rgba(16,185,129,0.42)";
+          pill.style.background = "rgba(16,185,129,0.10)";
+          pill.style.borderColor = "rgba(16,185,129,0.32)";
           pill.style.color = "#6EE7B7";
-          txt.textContent = "✅ Photo, Alt Text & Credit Ready for WordPress";
+          txt.textContent = "✓ Photo, Alt Text & Credit Ready for WordPress";
         } else {
           const missing = [];
           if (!hasImage) missing.push("Featured Photo");
           if (!hasAlt) missing.push("Alt Text");
           if (!hasCred) missing.push("Photo Credit");
-          pill.style.background = "rgba(245,158,11,0.14)";
-          pill.style.borderColor = "rgba(245,158,11,0.42)";
+          pill.style.background = "rgba(245,158,11,0.10)";
+          pill.style.borderColor = "rgba(245,158,11,0.32)";
           pill.style.color = "#FCD34D";
-          txt.textContent = `⚠️ Add before pushing: ${missing.join(", ")}`;
+          txt.textContent = `Add before pushing: ${missing.join(", ")}`;
         }
       };
       updatePhotoReadiness();
@@ -7677,14 +7677,14 @@
 
     $("btn-save-static-post")?.addEventListener("click", async () => {
       if (!currentPackageId || !currentStaticPost) {
-        showToast("⚠️ No active post loaded to save.", "warning");
+        showToast("No active post loaded to save.", "warning");
         return;
       }
       const saveBtn = $("btn-save-static-post");
       const origHtml = saveBtn ? saveBtn.innerHTML : "";
       if (saveBtn) {
         saveBtn.disabled = true;
-        saveBtn.innerHTML = `<span>⏳ Saving...</span>`;
+        saveBtn.innerHTML = `<span>Saving…</span>`;
       }
       try {
         if (typeof saveActiveCarouselSlideInputs === "function") {
@@ -8690,14 +8690,14 @@
 
     $("btn-save-carousel-changes")?.addEventListener("click", async () => {
       if (!currentPackageId) {
-        showToast("⚠️ No active package loaded to save.", "warning");
+        showToast("No active package loaded to save.", "warning");
         return;
       }
       const saveBtn = $("btn-save-carousel-changes");
       const origHtml = saveBtn ? saveBtn.innerHTML : "";
       if (saveBtn) {
         saveBtn.disabled = true;
-        saveBtn.innerHTML = `<span>⏳ Saving...</span>`;
+        saveBtn.innerHTML = `<span>Saving…</span>`;
       }
       try {
         saveActiveCarouselSlideInputs();
@@ -8884,7 +8884,7 @@ ${content}`;
       const banner = $("wp-verification-banner");
       const orig = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = "<span>⏳ Pushing to WordPress...</span>";
+      btn.innerHTML = "<span>Pushing to WordPress…</span>";
       try {
         const res = await api("/api/package/publish-wordpress-draft", {
           method: "POST",
