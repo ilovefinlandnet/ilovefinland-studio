@@ -530,13 +530,20 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         db_path = getattr(self.server, "db_path", DB_PATH)
 
         if path == "/api/health":
+            pg_status = {"enabled": False}
+            try:
+                import pg_sync
+                pg_status = pg_sync.get_pg_sync_status()
+            except Exception:
+                pass
             self._send_json(
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "88.0",
+                    "app_version": "139.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
+                    "pg_sync": pg_status,
                 }
             )
             return
@@ -3013,13 +3020,23 @@ def _start_background_scanner(db_path: str = DB_PATH, interval_seconds: int = 36
 
 
 def create_server(host: str = "0.0.0.0", port: int = 8787, db_path: str = DB_PATH) -> ThreadingHTTPServer:
-    """Initialize SQLite DB and return configured HTTP server."""
+    """Initialize SQLite DB (restoring from Neon Postgres if configured) and return configured HTTP server."""
+    try:
+        import pg_sync
+        pg_sync.restore_from_postgres(db_path=db_path)
+    except Exception as e:
+        print(f"Postgres Sync startup warning: {e}")
     init_db(db_path=db_path)
     try:
         import finnish_study_pro
         finnish_study_pro.init_finnish_study_tables(db_path=db_path)
     except Exception as e:
         print(f"Finnish Study Lab SQLite init warning: {e}")
+    try:
+        import pg_sync
+        pg_sync.start_pg_sync_watcher(db_path=db_path)
+    except Exception as e:
+        print(f"Postgres Sync watcher warning: {e}")
     _start_background_scanner(db_path=db_path)
     try:
         from cloud_sync import start_auto_sync_watcher
