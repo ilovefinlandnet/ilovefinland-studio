@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "141.2",
+                    "app_version": "142.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -2668,6 +2668,75 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(updated_bundle)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/brand-bg/generate":
+            style_id = str(body.get("style_id") or "nordic-navy").strip()
+            try:
+                import brand_bg_generator
+                from pathlib import Path as _Path
+                uploads_dir = _Path(resolve_uploads_dir())
+                static_uploads = _Path(STATIC_DIR) / "assets" / "uploads"
+                bg = brand_bg_generator.get_or_create_brand_background(
+                    style_id=style_id,
+                    uploads_dir=uploads_dir,
+                    static_uploads_dir=static_uploads,
+                    topic=str(body.get("topic") or "ILoveFinland").strip(),
+                )
+                self._send_json({"ok": True, "url": bg["url"], "style_id": bg["style_id"], "style_name": bg["style_name"]})
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/reel/generate-voiceover":
+            script = str(body.get("script") or "").strip()
+            voice = str(body.get("voice") or "en-US-AndrewMultilingualNeural").strip()
+            allowed_voices = {
+                "en-US-AndrewMultilingualNeural",
+                "en-GB-SoniaNeural",
+                "fi-FI-NooraNeural",
+                "fi-FI-HarriNeural",
+            }
+            if voice not in allowed_voices:
+                voice = "en-US-AndrewMultilingualNeural"
+            if not script:
+                self._send_json({"error": "Please enter a short voiceover script first."}, status=HTTPStatus.BAD_REQUEST)
+                return
+            if len(script) > 1200:
+                script = script[:1200]
+            try:
+                import asyncio
+                import hashlib
+                import edge_tts  # type: ignore
+                from pathlib import Path as _Path
+
+                digest = hashlib.sha1(f"{voice}:{script}".encode("utf-8")).hexdigest()[:12]
+                fname = f"vo_{digest}.mp3"
+                uploads_dir = _Path(resolve_uploads_dir())
+                uploads_dir.mkdir(parents=True, exist_ok=True)
+                dest = uploads_dir / fname
+
+                async def _synth():
+                    comm = edge_tts.Communicate(script, voice=voice, rate="+0%")
+                    await comm.save(str(dest))
+
+                asyncio.run(_synth())
+
+                static_uploads = _Path(STATIC_DIR) / "assets" / "uploads"
+                if static_uploads.resolve() != uploads_dir.resolve():
+                    try:
+                        static_uploads.mkdir(parents=True, exist_ok=True)
+                        (static_uploads / fname).write_bytes(dest.read_bytes())
+                    except Exception:
+                        pass
+
+                self._send_json({
+                    "ok": True,
+                    "url": f"/assets/uploads/{fname}",
+                    "filename": f"AI Voiceover ({voice.split('-')[-1].replace('Neural', '')}).mp3",
+                })
+            except Exception as exc:
+                self._send_json({"error": f"Voiceover synthesis failed: {exc}"}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
             return
 
         if path == "/api/package/add-article-image":

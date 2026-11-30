@@ -7759,12 +7759,182 @@
         }
       } catch (err) {
         console.error("Save static post error:", err);
-        showToast(`❌ Failed to save: ${err.message || err}`, "error");
+        showToast(`Failed to save: ${err.message || err}`, "error");
         if (saveBtn) {
           saveBtn.disabled = false;
           saveBtn.innerHTML = origHtml;
         }
       }
+    });
+
+    // v142.0 Pro Social Post Upgrades: Copy All (Caption+Hashtags), Direct Drag-to-Reframe on Canvas, Carousel Brand BG & Auto-Save
+    $("btn-copy-caption-and-tags")?.addEventListener("click", () => {
+      const cap = ($("static-edit-caption")?.value || "").trim();
+      const tags = ($("static-edit-hashtags")?.value || "").trim();
+      const combined = [cap, tags].filter(Boolean).join("\n\n");
+      if (!combined) {
+        showToast("Nothing to copy yet.", "warning");
+        return;
+      }
+      copyToClipboard(combined, $("btn-copy-caption-and-tags"), "Copied All!");
+    });
+
+    // Direct drag-to-reframe on 1080x1350 Single Post & Carousel canvases (mouse + touch)
+    const wireCanvasDragReframe = (canvasId, shiftXId, shiftYId, onChange) => {
+      const canvas = $(canvasId);
+      if (!canvas) return;
+      canvas.style.cursor = "grab";
+      canvas.style.touchAction = "none";
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let baseShiftX = 0;
+      let baseShiftY = 0;
+
+      const onDown = (clientX, clientY) => {
+        dragging = true;
+        startX = clientX;
+        startY = clientY;
+        baseShiftX = parseInt($(shiftXId)?.value || "0", 10) || 0;
+        baseShiftY = parseInt($(shiftYId)?.value || "0", 10) || 0;
+        canvas.style.cursor = "grabbing";
+      };
+
+      const onMove = (clientX, clientY) => {
+        if (!dragging) return;
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const dxPct = Math.round(((clientX - startX) / rect.width) * 200);
+        const dyPct = Math.round(((clientY - startY) / rect.height) * 200);
+        const nextX = Math.max(-100, Math.min(100, baseShiftX + dxPct));
+        const nextY = Math.max(-100, Math.min(100, baseShiftY + dyPct));
+        if ($(shiftXId)) $(shiftXId).value = String(nextX);
+        if ($(shiftYId)) $(shiftYId).value = String(nextY);
+        onChange();
+      };
+
+      const onUp = () => {
+        if (!dragging) return;
+        dragging = false;
+        canvas.style.cursor = "grab";
+      };
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        onDown(e.clientX, e.clientY);
+      });
+      canvas.addEventListener("pointermove", (e) => onMove(e.clientX, e.clientY));
+      canvas.addEventListener("pointerup", onUp);
+      canvas.addEventListener("pointercancel", onUp);
+    };
+
+    wireCanvasDragReframe("static-post-canvas", "photo-shift-x-range", "photo-shift-y-range", () => {
+      updateStaticPostLive();
+      scheduleSocialAutoSave();
+    });
+    wireCanvasDragReframe("carousel-canvas", "carousel-photo-shift-x-range", "carousel-photo-shift-y-range", () => {
+      if (typeof saveActiveCarouselSlideInputs === "function") saveActiveCarouselSlideInputs();
+      if (typeof drawCarouselCanvas === "function") drawCarouselCanvas(activeCarouselSlide);
+    });
+
+    // Carousel per-slide Brand BG cycle button
+    const carouselBrandStyleIdx = {};
+    const CAROUSEL_BRAND_STYLES = ["nordic-navy", "arctic-blue", "midnight-slate", "breaking-navy"];
+    $("btn-carousel-brand-bg")?.addEventListener("click", async () => {
+      if (!currentPackageId) return;
+      const btn = $("btn-carousel-brand-bg");
+      const origText = btn ? btn.textContent : "";
+      if (btn) { btn.disabled = true; btn.textContent = "Applying…"; }
+      try {
+        const slideNum = activeCarouselSlide || 1;
+        const key = `${currentPackageId}_${slideNum}`;
+        const idx = carouselBrandStyleIdx[key] || 0;
+        const styleId = CAROUSEL_BRAND_STYLES[idx % CAROUSEL_BRAND_STYLES.length];
+        carouselBrandStyleIdx[key] = idx + 1;
+
+        const res = await api("/api/brand-bg/generate", {
+          method: "POST",
+          body: JSON.stringify({ style_id: styleId }),
+        });
+        const bgUrl = res?.url;
+        if (bgUrl && carouselSlidesData && carouselSlidesData[slideNum]) {
+          const s = carouselSlidesData[slideNum];
+          s.photoDataUrl = bgUrl;
+          s.photo_url = bgUrl;
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            s.photoImg = img;
+            if ($("carousel-photo-name")) $("carousel-photo-name").textContent = res.style_name || "Brand BG";
+            if ($("carousel-photo-status-badge")) {
+              $("carousel-photo-status-badge").textContent = "Brand BG";
+              $("carousel-photo-status-badge").className = "badge badge-check";
+            }
+            if (typeof drawCarouselCanvas === "function") drawCarouselCanvas(slideNum);
+          };
+          img.src = `${bgUrl}?v=${Date.now()}`;
+          showToast(`Slide ${slideNum}: ${res.style_name || "Brand BG"}`, "success");
+        }
+      } catch (err) {
+        showToast(err.message || "Could not apply brand background.", "warning");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origText || "Brand BG"; }
+      }
+    });
+
+    // Debounced Auto-Save for Single Post edits (2.5s quiet)
+    let socialAutoSaveTimer = null;
+    const scheduleSocialAutoSave = () => {
+      if (!currentPackageId || !currentStaticPost) return;
+      const saveBtn = $("btn-save-static-post");
+      if (saveBtn && !saveBtn.disabled) saveBtn.innerHTML = "<span>Save Changes •</span>";
+      if (socialAutoSaveTimer) clearTimeout(socialAutoSaveTimer);
+      socialAutoSaveTimer = setTimeout(async () => {
+        if (!currentPackageId || !currentStaticPost) return;
+        const d1 = $("design-1-workspace");
+        if (d1 && (d1.style.display === "none" || d1.classList.contains("hidden-mode"))) return;
+        try {
+          const fs = parseInt($("static-edit-fontsize")?.value, 10) || 32;
+          const adjustments = {
+            badge_text: $("static-edit-badge") ? $("static-edit-badge").value : "",
+            headline_line1: $("static-edit-line1")?.value || "",
+            headline_line2: $("static-edit-line2")?.value || "",
+            headline_line3: $("static-edit-line3")?.value || "",
+            line1_color: $("static-edit-line1-color")?.value || "white",
+            line2_color: $("static-edit-line2-color")?.value || "white",
+            line3_color: $("static-edit-line3-color")?.value || "blue",
+            cta_text: $("static-edit-cta")?.value || "",
+            cta_color: $("static-edit-cta-color")?.value || "white",
+            line1_font_size: fs,
+            line2_font_size: fs,
+            line3_font_size: fs,
+            caption: $("static-edit-caption")?.value || "",
+            hashtags: ($("static-edit-hashtags")?.value || "").split(/\s+/).filter((h) => h.startsWith("#")),
+            photo_zoom: parseInt($("photo-zoom-range")?.value, 10) || 100,
+            photo_shift_x: parseInt($("photo-shift-x-range")?.value, 10) || 0,
+            photo_shift_y: parseInt($("photo-shift-y-range")?.value, 10) || 0,
+          };
+          await api("/api/package/adjust-static-post", {
+            method: "POST",
+            body: JSON.stringify({ package_id: currentPackageId, adjustments }),
+          });
+          if (saveBtn && !saveBtn.disabled) saveBtn.innerHTML = "<span>✓ Auto-saved</span>";
+        } catch (_) {}
+      }, 2500);
+    };
+
+    [
+      "static-edit-badge", "static-edit-line1", "static-edit-line2", "static-edit-line3",
+      "static-edit-cta", "static-edit-caption", "static-edit-hashtags",
+      "static-edit-fontsize", "photo-zoom-range", "photo-shift-x-range", "photo-shift-y-range"
+    ].forEach((id) => {
+      $(id)?.addEventListener("input", scheduleSocialAutoSave);
+    });
+    [
+      "static-edit-line1-color", "static-edit-line2-color", "static-edit-line3-color", "static-edit-cta-color"
+    ].forEach((id) => {
+      $(id)?.addEventListener("change", scheduleSocialAutoSave);
     });
 
     // ==============================================================

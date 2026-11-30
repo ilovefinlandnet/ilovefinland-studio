@@ -406,10 +406,10 @@
                 })).json();
                 if (res.ok && res.url) {
                   this.setAudioTrack("voiceover", res.url, "Recorded Voiceover");
-                  alert("Voiceover recorded and attached successfully!");
+                  this.notify("Voiceover recorded and attached.", "success");
                 }
               } catch (err) {
-                alert(`Failed to save voiceover: ${err.message}`);
+                this.notify(`Failed to save voiceover: ${err.message}`, "error");
               }
             };
             reader.readAsDataURL(blob);
@@ -428,13 +428,114 @@
             if (timerEl) timerEl.textContent = `${m}:${s}`;
           }, 500);
         } catch (err) {
-          alert(`Could not access microphone: ${err.message}`);
+          this.notify(`Could not access microphone: ${err.message}`, "error");
         }
       });
 
       document.getElementById("btn-stop-voiceover")?.addEventListener("click", () => {
         if (mediaRecorder && mediaRecorder.state !== "inactive") {
           mediaRecorder.stop();
+        }
+      });
+
+      // v142.0 Free AI Studio Voiceover ($0 edge-tts)
+      document.getElementById("btn-reel-generate-vo")?.addEventListener("click", async () => {
+        if (!this.project) return;
+        const btn = document.getElementById("btn-reel-generate-vo");
+        const scriptEl = document.getElementById("reel-ai-vo-script");
+        const voiceEl = document.getElementById("reel-ai-vo-voice");
+        let script = (scriptEl?.value || "").trim();
+        if (!script) {
+          // Auto-compose from Reel text overlays or project title if script box is blank
+          const overlayTexts = (this.project.text_overlays || [])
+            .map((o) => String(o.text || "").trim())
+            .filter(Boolean);
+          script = overlayTexts.join(". ") || String(this.project.title || "").trim();
+          if (scriptEl && script) scriptEl.value = script;
+        }
+        if (!script) {
+          this.notify("Type a short narration script first.", "warning");
+          return;
+        }
+        const origText = btn ? btn.textContent : "";
+        if (btn) { btn.disabled = true; btn.textContent = "Generating voiceover…"; }
+        try {
+          const resp = await fetch("/api/reel/generate-voiceover", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              script,
+              voice: voiceEl?.value || "en-US-AndrewMultilingualNeural",
+            }),
+          });
+          const res = await resp.json();
+          if (!resp.ok || !res.ok || !res.url) {
+            throw new Error(res.error || "Voiceover synthesis failed.");
+          }
+          this.setAudioTrack("voiceover", res.url, res.filename || "AI Studio Voiceover.mp3");
+          this.notify("AI Voiceover generated and attached to timeline.", "success");
+        } catch (err) {
+          this.notify(`Voiceover error: ${err.message}`, "error");
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = origText || "Generate AI Voiceover"; }
+        }
+      });
+
+      // v142.0 1-Click Brand BG Slide onto Reel Timeline
+      let reelBrandBgIdx = 0;
+      const reelBrandStyles = ["nordic-navy", "arctic-blue", "midnight-slate", "breaking-navy"];
+      document.getElementById("btn-reel-add-brand-bg")?.addEventListener("click", async () => {
+        if (!this.project) return;
+        const btn = document.getElementById("btn-reel-add-brand-bg");
+        const origText = btn ? btn.textContent : "";
+        if (btn) { btn.disabled = true; btn.textContent = "Adding…"; }
+        try {
+          const styleId = reelBrandStyles[reelBrandBgIdx % reelBrandStyles.length];
+          reelBrandBgIdx += 1;
+          const resp = await fetch("/api/brand-bg/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ style_id: styleId, topic: this.project.title || "ILoveFinland" }),
+          });
+          const res = await resp.json();
+          if (!resp.ok || !res.url) throw new Error(res.error || "Could not create Brand BG");
+          const itemId = `brand_${Date.now()}`;
+          const mediaItem = {
+            id: itemId,
+            type: "image",
+            url: res.url,
+            filename: `${res.style_name || "Nordic Navy"} BG.jpg`,
+            duration: 4.0,
+          };
+          this.project.media_pool = this.project.media_pool || [];
+          this.project.media_pool.push(mediaItem);
+          const startTime = this.getTotalDuration();
+          this.project.clips = this.project.clips || [];
+          this.project.clips.push({
+            id: `clip_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+            media_id: itemId,
+            type: "image",
+            url: res.url,
+            filename: mediaItem.filename,
+            start_time: startTime,
+            duration: 4.0,
+            trim_start: 0,
+            trim_end: 4.0,
+            zoom: 1.04,
+            pan_x: 0,
+            pan_y: 0,
+            filter: "none",
+            transition_in: "fade",
+            transition_duration: 0.4,
+          });
+          if (typeof this.renderMediaPool === "function") this.renderMediaPool();
+          if (typeof this.renderTimeline === "function") this.renderTimeline();
+          if (typeof this.syncPlayerState === "function") this.syncPlayerState();
+          this.notify(`Added ${res.style_name || "Brand BG"} slide to timeline.`, "success");
+        } catch (err) {
+          this.notify(`Brand BG error: ${err.message}`, "error");
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = origText || "+ Brand BG"; }
         }
       });
 
@@ -567,6 +668,7 @@
       // Keyboard shortcuts
       window.addEventListener("keydown", (e) => {
         if (!this.editorScreen || this.editorScreen.classList.contains("hidden")) return;
+        if (e.code === "KeyS" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.saveProject(true); return; }
         if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
         if (e.code === "Space") { e.preventDefault(); this.togglePlay(); }
         else if (e.code === "KeyS" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); this.splitAtPlayhead(); }
@@ -839,7 +941,7 @@
           }),
         });
         if (this.autosaveBadge) this.autosaveBadge.innerHTML = "<span style='color:#10b981;'>✓</span> <span style='color:#10b981;'>Saved</span>";
-        if (showFeedback) alert("Project saved successfully!");
+        if (showFeedback) this.notify("Reel project saved.", "success");
       } catch (err) {
         if (this.autosaveBadge) this.autosaveBadge.innerHTML = "<span style='color:#ef4444;'>✕</span> <span style='color:#ef4444;'>Save Error</span>";
       }
@@ -2529,7 +2631,7 @@
             <div class="reel-trim-handle-left" title="Trim start"></div>
             ${this.createWaveformSVG(widthPx, true)}
             <span style="position:relative;z-index:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:0.68rem;display:flex;align-items:center;gap:4px;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,0.85);">
-              🎙️ ${escapeHtml(vo.filename || 'Voiceover')} (Vol: ${Math.round((vo.volume || 1.0) * 100)}%)
+              ${escapeHtml(vo.filename || 'Voiceover')} (Vol: ${Math.round((vo.volume || 1.0) * 100)}%)
             </span>
             <div class="reel-trim-handle-right" title="Trim end / stretch duration"></div>
           `;
@@ -2555,7 +2657,7 @@
           const emptyPrompt = document.createElement("div");
           emptyPrompt.className = "reel-lane-empty-prompt";
           emptyPrompt.title = "Click to record or upload voiceover";
-          emptyPrompt.innerHTML = "<span>🎙️ Add Voiceover Track (Record with Mic or Upload MP3/WAV)</span>";
+          emptyPrompt.innerHTML = "<span>Add Voiceover Track (AI Voiceover, Mic, or MP3/WAV)</span>";
           emptyPrompt.addEventListener("click", () => {
             this.selectedTrack = "voiceover";
             this.openDrawer("audio");
@@ -3823,7 +3925,7 @@
             <input type="range" id="prop-slider-fadeout" min="0" max="2.0" step="0.1" value="${aud.fade_out || 0.5}" style="width:100%;" />
           </div>
           <button type="button" id="btn-prop-del-aud" class="btn btn-sm btn-ghost" style="color:#ef4444;width:100%;margin-top:10px;">
-            🗑️ Remove ${isVoice ? 'Voiceover' : 'Music'}
+            Remove ${isVoice ? 'Voiceover' : 'Music'}
           </button>
         `;
 

@@ -649,9 +649,12 @@
                         </div>
                       </div>
 
-                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
                         <span class="reel-drawer-section-title" style="margin:0;">Media Pool (<span id="reel-media-pool-count">0</span>/10)</span>
-                        <button type="button" id="btn-add-all-media-timeline" class="btn btn-sm btn-ghost" style="font-size:0.72rem;color:var(--reel-accent-blue);">+ Add All to Timeline</button>
+                        <div style="display:flex;gap:6px;align-items:center;">
+                          <button type="button" id="btn-reel-add-brand-bg" class="btn btn-sm btn-ghost" title="Drop clean Nordic Navy Brand Background onto timeline" style="font-size:0.72rem;color:#E2E8F0;border:1px solid rgba(125,211,252,0.28);background:rgba(6,25,66,0.9);padding:3px 8px;border-radius:6px;">+ Brand BG</button>
+                          <button type="button" id="btn-add-all-media-timeline" class="btn btn-sm btn-ghost" style="font-size:0.72rem;color:var(--reel-accent-blue);">+ Add All</button>
+                        </div>
                       </div>
                       <div id="reel-media-pool-items" class="reel-media-pool-grid">
                         <!-- Populated dynamically -->
@@ -660,8 +663,8 @@
                       <!-- FINNISH B-ROLL QUICK PICKS -->
                       <div style="margin-top:18px;padding-top:14px;border-top:1px solid #1e293b;">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                          <span style="font-size:0.78rem;font-weight:800;color:#38bdf8;text-transform:uppercase;letter-spacing:0.04em;display:flex;align-items:center;gap:6px;">
-                            🌲 Finnish B-Roll Clips
+                          <span style="font-size:0.78rem;font-weight:700;color:#7DD3FC;text-transform:uppercase;letter-spacing:0.04em;display:flex;align-items:center;gap:6px;">
+                            Finnish B-Roll Clips
                           </span>
                           <span style="font-size:0.68rem;color:#94a3b8;">1-Click Add</span>
                         </div>
@@ -673,8 +676,8 @@
                       <!-- SAVED ENDING CLIPS SPACE (User can add to media at end) -->
                       <div style="margin-top:18px;padding-top:14px;border-top:1px solid #1e293b;">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
-                          <span style="font-size:0.78rem;font-weight:800;color:#38bdf8;text-transform:uppercase;letter-spacing:0.04em;display:flex;align-items:center;gap:6px;white-space:nowrap;">
-                            🎬 Saved Ending Clips (<span id="reel-ending-clips-count">3</span>)
+                          <span style="font-size:0.78rem;font-weight:700;color:#7DD3FC;text-transform:uppercase;letter-spacing:0.04em;display:flex;align-items:center;gap:6px;white-space:nowrap;">
+                            Saved Ending Clips (<span id="reel-ending-clips-count">3</span>)
                           </span>
                           <button type="button" id="btn-upload-custom-ending" class="btn btn-sm btn-ghost" style="font-size:0.72rem;color:#38bdf8;padding:2px 8px;border:1px dashed rgba(56,189,248,0.4);border-radius:6px;white-space:nowrap;">
                             + Upload New
@@ -823,12 +826,25 @@
                       </div>
                       <div class="reel-prop-group" style="margin-top:14px;border-top:1px solid var(--reel-panel-border);padding-top:12px;">
                         <label class="reel-prop-label">Voiceover Track (Optional)</label>
+                        <div style="background:rgba(6,18,36,0.8);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;">
+                          <span style="font-size:0.74rem;font-weight:600;color:#7DD3FC;">AI Studio Voiceover ($0)</span>
+                          <textarea id="reel-ai-vo-script" rows="3" class="reel-prop-input" placeholder="Paste or type a short narration script (or leave blank to narrate your Reel text)..." style="resize:vertical;font-size:0.78rem;line-height:1.4;"></textarea>
+                          <select id="reel-ai-vo-voice" class="reel-prop-select" style="font-size:0.76rem;">
+                            <option value="en-US-AndrewMultilingualNeural" selected>English — Studio Male (Andrew)</option>
+                            <option value="en-GB-SoniaNeural">English — British Female (Sonia)</option>
+                            <option value="fi-FI-NooraNeural">Finnish — Female (Noora)</option>
+                            <option value="fi-FI-HarriNeural">Finnish — Male (Harri)</option>
+                          </select>
+                          <button type="button" id="btn-reel-generate-vo" class="btn btn-sm btn-primary" style="width:100%;background:linear-gradient(135deg,#003580 0%,#029CD8 100%);border:none;color:#fff;font-weight:600;">
+                            Generate AI Voiceover
+                          </button>
+                        </div>
                         <div style="display:flex;flex-direction:column;gap:8px;">
                           <button type="button" id="btn-upload-voiceover" class="btn btn-sm btn-outline" style="width:100%;color:#fff;border-color:#475569;">
-                            📁 Upload Voiceover Audio (MP3/WAV)
+                            Upload Voiceover Audio (MP3/WAV)
                           </button>
                           <button type="button" id="btn-record-voiceover" class="btn btn-sm btn-outline" style="width:100%;color:#fff;border-color:#475569;">
-                            🎙️ Record Voiceover with Microphone
+                            Record Voiceover with Microphone
                           </button>
                         </div>
                         <input type="file" id="reel-voice-file-input" accept="audio/*" style="display:none;" />
@@ -1864,7 +1880,10 @@
                       <div class="wp-field-wrap">
                         <div class="wp-field-label-row">
                           <label class="label-sm" for="static-edit-caption">Post Caption</label>
-                          <button type="button" id="btn-copy-static-caption" class="btn-copy-field" data-copy-target="static-edit-caption">Copy</button>
+                          <div style="display:flex;gap:6px;align-items:center;">
+                            <button type="button" id="btn-copy-static-caption" class="btn-copy-field" data-copy-target="static-edit-caption">Copy</button>
+                            <button type="button" id="btn-copy-caption-and-tags" class="btn-copy-field" title="Copy Caption + Hashtags together for Instagram/Facebook" style="color:#7DD3FC;border-color:rgba(56,189,248,0.32);">Copy All</button>
+                          </div>
                         </div>
                         <textarea id="static-edit-caption" class="wp-textarea" rows="5" style="line-height:1.5;font-size:0.86rem;"></textarea>
                       </div>
@@ -2071,9 +2090,12 @@
                         <label class="label-sm" style="margin:0;color:#FFFFFF;font-weight:600;" id="carousel-photo-label">Slide Photo</label>
                         <span id="carousel-photo-status-badge" class="badge badge-alert">No Photo</span>
                       </div>
-                      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                         <button type="button" id="btn-upload-carousel-photo" class="btn btn-primary btn-sm" onclick="document.getElementById('input-upload-carousel-photo').click()" style="background:#029CD8;border:none;color:#FFFFFF;font-weight:600;">
                           Replace Photo
+                        </button>
+                        <button type="button" id="btn-carousel-brand-bg" class="btn btn-secondary btn-sm" title="Apply or cycle clean text-free ILoveFinland Brand Background to this slide" style="border:1px solid rgba(125,211,252,0.28);color:#E2E8F0;background:rgba(6,25,66,0.92);font-weight:600;">
+                          Brand BG
                         </button>
                         <input type="file" id="input-upload-carousel-photo" accept="image/jpeg,image/png,image/webp" style="display:none;" />
                         <span id="carousel-photo-name" class="hint-text" style="margin:0;font-size:0.75rem;color:#B8C4D4;">No photo selected</span>
@@ -3185,8 +3207,8 @@
   </div>
 
   <script src="/reel-player.js?v=55.0"></script>
-  <script src="/reel-studio.js?v=135.0"></script>
-  <script src="/app.js?v=141.2"></script>
+  <script src="/reel-studio.js?v=142.0"></script>
+  <script src="/app.js?v=142.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>
