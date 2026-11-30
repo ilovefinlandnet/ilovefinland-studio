@@ -1479,8 +1479,8 @@
       capText = capText ? `${capText}\n\n${tagStr}` : tagStr;
     }
 
-    // Ensure headline lines are never empty: derive from headline or article title if needed
-    if (!ig.headline_line1 && !ig.headline_line2) {
+    // Auto-derive headline lines ONLY when never set (null/undefined) — respect explicit empty clears!
+    if (ig.headline_line1 == null && ig.headline_line2 == null) {
       const fullHl = (ig.headline || article?.headline || article?.title || "").replace(/["'“”]/g, "").trim().toUpperCase();
       if (fullHl) {
         if (fullHl.includes(":")) {
@@ -1512,7 +1512,7 @@
     }
 
     const curFs = ig.line2_font_size || ig.line1_font_size || 32;
-    if ($("static-edit-badge")) $("static-edit-badge").value = ig.badge_text || "NEWS";
+    if ($("static-edit-badge")) $("static-edit-badge").value = ig.badge_text != null ? ig.badge_text : "NEWS";
     if ($("static-edit-line1")) $("static-edit-line1").value = ig.headline_line1 || "";
     if ($("static-edit-line2")) $("static-edit-line2").value = ig.headline_line2 || "";
     if ($("static-edit-line3")) $("static-edit-line3").value = ig.headline_line3 || "";
@@ -4568,6 +4568,12 @@
             method: "POST",
             body: JSON.stringify({ id }),
           });
+          // Also remove deleted project from localStorage backup & cached photos so it never returns
+          try {
+            const list = JSON.parse(localStorage.getItem(ARTICLE_BACKUP_KEY) || "[]");
+            localStorage.setItem(ARTICLE_BACKUP_KEY, JSON.stringify(list.filter((x) => Number(x.id) !== Number(id))));
+            localStorage.removeItem(`ilf_d1_photo_${id}`);
+          } catch (_) {}
           showToast("Project deleted.", "info");
           await loadProjects();
         } catch (err) {
@@ -7690,7 +7696,7 @@
       }
       try {
         const fs = parseInt($("static-edit-fontsize")?.value, 10) || 32;
-        const badgeVal = $("static-edit-badge")?.value || "NEWS";
+        const badgeVal = $("static-edit-badge") ? $("static-edit-badge").value : "";
         const line1Val = $("static-edit-line1")?.value || "";
         const line2Val = $("static-edit-line2")?.value || "";
         const line3Val = $("static-edit-line3")?.value || "";
