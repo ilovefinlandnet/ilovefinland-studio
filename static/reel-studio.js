@@ -614,36 +614,61 @@
     // PROJECT LIFECYCLE & HUB
     // =========================================================================
 
+    notify(msg, type = "info") {
+      if (typeof window.showToast === "function") {
+        window.showToast(msg, type);
+        return;
+      }
+      const id = "reel-calm-toast";
+      let el = document.getElementById(id);
+      if (!el) {
+        el = document.createElement("div");
+        el.id = id;
+        el.style.cssText =
+          "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99999;padding:10px 18px;border-radius:10px;background:rgba(10,25,47,0.96);border:1px solid rgba(56,189,248,0.35);color:#F8FAFC;font-size:0.84rem;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,0.45);transition:opacity 180ms ease;";
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.style.borderColor = type === "error" ? "rgba(248,113,113,0.45)" : "rgba(56,189,248,0.35)";
+      el.style.opacity = "1";
+      clearTimeout(this._toastTimer);
+      this._toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 2800);
+    }
+
     async loadHubProjects() {
       if (!this.cardsGrid) this.bindElements();
       if (!this.cardsGrid) return;
-      this.cardsGrid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);">⏳ Loading Reel projects…</div>`;
+      this.cardsGrid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:#94A3B8;font-size:0.86rem;">Loading Reel projects…</div>`;
       try {
         const res = await (await fetch("/api/reel/projects")).json();
         const projs = res.projects || [];
         if (projs.length === 0) {
           this.cardsGrid.innerHTML = `
-            <div style="grid-column:1/-1;text-align:center;padding:40px 20px;background:#fff;border-radius:12px;border:1px dashed #cbd5e1;">
-              <div style="font-size:2.4rem;margin-bottom:8px;">🎬</div>
-              <h3 style="font-size:1.1rem;font-weight:700;color:var(--navy);margin-bottom:4px;">No Reels Created Yet</h3>
-              <p style="font-size:0.85rem;color:var(--muted);max-width:440px;margin:0 auto 16px;">
-                Start a fresh blank Reel or import media and headlines from your article projects.
+            <div style="grid-column:1/-1;text-align:center;padding:44px 20px;background:rgba(10,25,47,0.72);border-radius:14px;border:1px solid rgba(255,255,255,0.08);">
+              <img src="/assets/ilf-heart.png" alt="" style="width:36px;height:36px;opacity:0.45;margin-bottom:10px;" />
+              <h3 style="font-size:1.05rem;font-weight:700;color:#FFFFFF;margin-bottom:6px;">No Reels Created Yet</h3>
+              <p style="font-size:0.85rem;color:#94A3B8;max-width:420px;margin:0 auto 18px;">
+                Start a fresh Reel or send any story straight from Article Suggestions.
               </p>
-              <button type="button" class="btn btn-primary" onclick="window.ReelStudio.createNewProject()">✨ Create First Reel</button>
+              <button type="button" class="btn btn-primary" onclick="window.ReelStudio.createNewProject()">Create First Reel</button>
             </div>
           `;
           return;
         }
 
         this.cardsGrid.innerHTML = projs.map((p) => {
-          const thumb = p.thumbnail_url || (p.timeline?.tracks?.media?.[0]?.url) || "/assets/sample-clips/tesla-clean-bg.jpg";
+          const rawThumb = p.thumbnail_url || (p.timeline?.tracks?.media?.[0]?.url) || "";
+          const isImg = rawThumb && !rawThumb.toLowerCase().endsWith(".mp4");
           const dur = (p.duration_sec || 0).toFixed(1);
           const clips = p.clip_count || p.timeline?.tracks?.media?.length || 0;
+          const thumbHtml = isImg
+            ? `<img src="${rawThumb}" alt="${escapeHtml(p.title)}" class="reel-card-thumb" onerror="this.outerHTML='<div class=\\'article-card-no-img ilf-nordic-fallback\\' style=\\'height:100%;min-height:160px;\\'><img src=\\'/assets/ilf-heart.png\\' alt=\\'\\' class=\\'ilf-fallback-heart\\' /><small>ILoveFinland</small></div>'" />`
+            : `<div class="article-card-no-img ilf-nordic-fallback" style="height:100%;min-height:160px;"><img src="/assets/ilf-heart.png" alt="" class="ilf-fallback-heart" /><small>ILoveFinland</small></div>`;
           return `
             <div class="reel-card-item" data-id="${p.id}">
               <div class="reel-card-thumb-wrap">
-                <img src="${thumb}" alt="${escapeHtml(p.title)}" class="reel-card-thumb" onerror="this.src='/assets/sample-clips/tesla-clean-bg.jpg'" />
-                <span class="reel-card-badge">${p.status === 'exported' ? '✓ Exported' : 'Draft'}</span>
+                ${thumbHtml}
+                <span class="reel-card-badge">${p.status === 'exported' ? 'Exported' : 'Draft'}</span>
                 <span class="reel-card-dur">${dur}s</span>
               </div>
               <div class="reel-card-body">
@@ -653,11 +678,11 @@
                   <button type="button" class="btn btn-primary btn-sm btn-open-reel" data-id="${p.id}" style="flex:1;">
                     Edit Reel
                   </button>
-                  <button type="button" class="btn btn-ghost btn-sm btn-dup-reel" data-id="${p.id}" title="Duplicate">
-                    📋
+                  <button type="button" class="btn btn-ghost btn-sm btn-dup-reel" data-id="${p.id}" title="Duplicate Reel" aria-label="Duplicate Reel" style="display:inline-flex;align-items:center;justify-content:center;color:#94A3B8;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                   </button>
-                  <button type="button" class="btn btn-ghost btn-sm btn-del-reel" data-id="${p.id}" style="color:#ef4444;" title="Delete">
-                    🗑️
+                  <button type="button" class="btn btn-ghost btn-sm btn-del-reel" data-id="${p.id}" style="display:inline-flex;align-items:center;justify-content:center;color:#FCA5A5;" title="Delete Reel" aria-label="Delete Reel">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
                   </button>
                 </div>
               </div>
@@ -676,6 +701,7 @@
           b.addEventListener("click", async (e) => {
             e.stopPropagation();
             await fetch("/api/reel/project/duplicate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: parseInt(b.dataset.id, 10) }) });
+            this.notify("Reel duplicated.", "success");
             await this.loadHubProjects();
           });
         });
@@ -684,12 +710,13 @@
             e.stopPropagation();
             if (confirm("Delete this Reel project?")) {
               await fetch("/api/reel/project/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: parseInt(b.dataset.id, 10) }) });
+              this.notify("Reel deleted.", "info");
               await this.loadHubProjects();
             }
           });
         });
       } catch (err) {
-        this.cardsGrid.innerHTML = `<div style="grid-column:1/-1;color:#ef4444;padding:20px;">Failed to load Reel projects: ${err.message}</div>`;
+        this.cardsGrid.innerHTML = `<div style="grid-column:1/-1;color:#FCA5A5;padding:20px;">Failed to load Reel projects: ${err.message}</div>`;
       }
     }
 
@@ -698,7 +725,7 @@
       const origHtml = btn ? btn.innerHTML : "";
       if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">⏳ <span>Creating Blank Reel…</span></span>`;
+        btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;"><svg class="ilf-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg><span>Creating Reel…</span></span>`;
       }
       try {
         const response = await fetch("/api/reel/project/new", {
@@ -712,7 +739,7 @@
         }
         await this.openProject(res.project.id);
       } catch (err) {
-        alert(`Failed to create project: ${err.message}`);
+        this.notify(`Failed to create project: ${err.message}`, "error");
       } finally {
         if (btn) {
           btn.disabled = false;

@@ -784,6 +784,28 @@ def _translate_finnish_headline_to_english(finnish_title: str) -> str:
     return finnish_title
 
 
+def _normalize_news_company(outlet: str) -> str:
+    """Map sub-feeds to their parent news company so 2 sub-feeds from the same publisher count as 1 source."""
+    low = (outlet or "").lower().strip()
+    if low.startswith("yle"):
+        return "Yle"
+    if low.startswith("ilta-sanomat") or low.startswith("is "):
+        return "Ilta-Sanomat"
+    if low.startswith("helsingin sanomat") or low.startswith("hs "):
+        return "Helsingin Sanomat"
+    if low.startswith("iltalehti"):
+        return "Iltalehti"
+    if low.startswith("mtv"):
+        return "MTV Uutiset"
+    if low.startswith("helsinki times"):
+        return "Helsinki Times"
+    if low.startswith("good news from finland"):
+        return "Good News from Finland"
+    if low.startswith("bbc"):
+        return "BBC News"
+    return (outlet or "Verified Source").strip()
+
+
 def _dedupe_and_merge_news_items(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Group duplicate stories reported by multiple news companies into ONE enriched suggestion."""
     stop = {
@@ -813,7 +835,7 @@ def _dedupe_and_merge_news_items(items: List[Dict[str, Any]]) -> List[Dict[str, 
                     break
 
         if matched is not None:
-            outlet = raw.get("outlet", "Verified Source")
+            outlet = _normalize_news_company(raw.get("outlet", "Verified Source"))
             link = raw.get("link", "")
             if outlet not in matched["_outlets"]:
                 matched["_outlets"].append(outlet)
@@ -823,16 +845,18 @@ def _dedupe_and_merge_news_items(items: List[Dict[str, Any]]) -> List[Dict[str, 
             if extra_desc and extra_desc not in (matched.get("source_claim") or ""):
                 matched["source_claim"] = f"{matched.get('source_claim', '')} | {outlet}: {extra_desc}"[:900]
             # Prefer English outlet title as canonical headline when available
-            if raw.get("outlet", "").endswith("(English)") and not matched.get("_primary_en"):
+            if "(English)" in raw.get("outlet", "") and not matched.get("_primary_en"):
                 matched["title"] = raw.get("title", matched["title"])
                 matched["link"] = link or matched["link"]
                 matched["_primary_en"] = True
         else:
             entry = dict(raw)
+            parent_outlet = _normalize_news_company(raw.get("outlet", "Verified Source"))
+            entry["outlet"] = parent_outlet
             entry["_toks"] = toks
-            entry["_outlets"] = [raw.get("outlet", "Verified Source")]
+            entry["_outlets"] = [parent_outlet]
             entry["_links"] = [raw.get("link", "")] if raw.get("link") else []
-            entry["_primary_en"] = raw.get("outlet", "").endswith("(English)")
+            entry["_primary_en"] = "(English)" in raw.get("outlet", "")
             clusters.append(entry)
 
     merged: List[Dict[str, Any]] = []

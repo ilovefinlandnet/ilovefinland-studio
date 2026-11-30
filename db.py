@@ -4720,14 +4720,19 @@ def sync_live_news_plan_ideas(db_path: str = DB_PATH) -> None:
                 outlet = (item.get("outlet") or infer_outlet_name(link, "")).strip()
                 toks = _idea_topic_tokens(title)
 
-                # Build incoming source list (may already contain multiple outlets from same-scan merge)
+                # Build incoming source list (normalized to parent news company so sub-feeds count as 1 publisher)
                 incoming_sources: List[Dict[str, str]] = []
                 raw_outlets = [o.strip() for o in outlet.split(",") if o.strip() and not o.strip().startswith("+")]
                 raw_links = item.get("all_sources") if isinstance(item.get("all_sources"), list) else ([link] if link else [])
+                seen_inc_co = set()
                 for idx_o, o_name in enumerate(raw_outlets or [outlet]):
+                    norm_co = live_sources._normalize_news_company(o_name) if hasattr(live_sources, "_normalize_news_company") else o_name
+                    if norm_co.lower() in seen_inc_co:
+                        continue
+                    seen_inc_co.add(norm_co.lower())
                     o_url = raw_links[idx_o] if idx_o < len(raw_links) else (link if idx_o == 0 else "")
                     incoming_sources.append({
-                        "outlet": o_name,
+                        "outlet": norm_co,
                         "url": o_url,
                         "title": title,
                         "added_at": now_iso,

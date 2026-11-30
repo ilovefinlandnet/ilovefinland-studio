@@ -1829,7 +1829,16 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                             media_id = up_data.get("id")
 
                         if media_id:
-                            alt_text = feat_img.get("alt_text") or headline
+                            raw_alt = str(feat_img.get("alt_text") or "").strip()
+                            if (
+                                not raw_alt
+                                or raw_alt.lower() == "no image uploaded"
+                                or raw_alt.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+                                or raw_alt.upper().startswith(("IMG_", "DSC_", "PXL_", "CLIP_", "SLIDE_"))
+                            ):
+                                alt_text = f"{headline[:110]} — ILoveFinland"
+                            else:
+                                alt_text = raw_alt
                             clean_credit = feat_img.get("credit_string") or feat_img.get("photographer") or art.get("image_credit") or "Photo: ILF"
                             if any(k in clean_credit.lower() for k in ["/assets/", "clip_", "direct creator upload", "user upload"]):
                                 clean_credit = "Photo: ILF"
@@ -1928,6 +1937,17 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             seo_title = art.get("seo_title") or headline
             meta_desc = art.get("meta_description") or excerpt
 
+            # Auto-compute ilf_expires for Events (1 day after event end/start date so finished events auto-hide)
+            expires_val = str(art.get("event_expires") or "").strip()
+            if not expires_val and event_dt:
+                try:
+                    from datetime import datetime as _dt, timedelta as _td
+                    base_date_str = str(art.get("event_end_date") or event_dt).strip()[:10]
+                    parsed_ev_dt = _dt.strptime(base_date_str, "%Y-%m-%d")
+                    expires_val = (parsed_ev_dt + _td(days=1)).strftime("%Y-%m-%d")
+                except Exception:
+                    expires_val = ""
+
             meta_dict = {
                 "ilf_language": lang_code,
                 "_ilfa_region": region_val,
@@ -1942,7 +1962,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 "_ilfa_verification": art.get("private_editorial_notes") or "",
                 "_ilfa_seo_title": seo_title,
                 "_ilfa_seo_description": meta_desc,
-                "ilf_expires": "",
+                "ilf_expires": expires_val,
             }
             post_payload["meta"] = meta_dict
 
