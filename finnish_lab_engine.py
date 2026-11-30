@@ -2046,7 +2046,8 @@ def handle_generate_podcast_episode(payload: Dict[str, Any], db_path: str = FINN
 
     if attachments:
         sys_prompt = (
-            f"You are an expert Finnish language teacher designing a high-retention {level}-level 'Walk & Listen' audio course from a student's uploaded textbook, worksheet, or whiteboard photo. "
+            f"You are an expert Finnish A1–A2 teacher designing a high-retention {level}-level 'Walk & Listen' audio chapter from a student's uploaded textbook page, PDF handout, worksheet, or whiteboard photo. "
+            "Read EVERY visible Finnish word, grammar table, phrase, and sentence on the page carefully, and organize the output cleanly as: Words → Everyday Phrases → Short A1/A2 Example Sentences. "
             "CRITICAL OCR RULES — FOLLOW STRICTLY:\n"
             "1. FIRST carefully read and transcribe EVERY visible Finnish word, phrase, verb conjugation, grammar example, and sentence printed or handwritten on the uploaded photo. Preserve exact Finnish spelling (ä, ö, å).\n"
             "2. Include 100% of those exact items from the photo FIRST in the items array, with note set to 'From your photo' (or a brief 2-4 word grammar label).\n"

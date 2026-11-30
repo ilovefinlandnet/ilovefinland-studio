@@ -100,10 +100,11 @@ def generate_content(
     temperature: float = 0.45,
     max_output_tokens: int = 2400,
     timeout_sec: int = 35,
+    use_google_search: bool = False,
 ) -> Dict[str, Any]:
-    """Call Google Gemini Free-Tier generateContent with automatic model fallback.
+    """Call Google Gemini Free-Tier generateContent with automatic model fallback and optional Google Search Grounding.
 
-    Returns dict: {"ok": bool, "text": str, "json": dict|None, "model": str, "error": str, "status_code": int}
+    Returns dict: {"ok": bool, "text": str, "json": dict|None, "model": str, "error": str, "status_code": int, "grounded_sources": list}
     """
     api_key = get_gemini_api_key()
     if not api_key:
@@ -143,13 +144,15 @@ def generate_content(
         "temperature": temperature,
         "maxOutputTokens": max_output_tokens,
     }
-    if json_mode:
+    if json_mode and not use_google_search:
         gen_config["responseMimeType"] = "application/json"
 
     payload: Dict[str, Any] = {
         "contents": req_contents,
         "generationConfig": gen_config,
     }
+    if use_google_search:
+        payload["tools"] = [{"google_search": {}}]
     if system_prompt:
         payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
@@ -170,11 +173,21 @@ def generate_content(
                 data = json.loads(resp.read().decode("utf-8"))
             candidates = data.get("candidates") or []
             text_parts: List[str] = []
+            grounded_sources: List[Dict[str, str]] = []
             if candidates:
-                c_parts = (candidates[0].get("content") or {}).get("parts") or []
+                c0 = candidates[0]
+                c_parts = (c0.get("content") or {}).get("parts") or []
                 for p in c_parts:
                     if isinstance(p, dict) and p.get("text"):
                         text_parts.append(p["text"])
+                gm = c0.get("groundingMetadata") or {}
+                for ch in (gm.get("groundingChunks") or [])[:8]:
+                    web = ch.get("web") if isinstance(ch, dict) else None
+                    if isinstance(web, dict) and web.get("uri"):
+                        grounded_sources.append({
+                            "title": str(web.get("title") or "").strip(),
+                            "url": str(web.get("uri") or "").strip(),
+                        })
             reply_text = "\n".join(text_parts).strip()
             if not reply_text:
                 last_error = f"Empty response from {model_name}."
@@ -187,6 +200,7 @@ def generate_content(
                 "model": model_name.replace("models/", ""),
                 "status_code": 200,
                 "error": "",
+                "grounded_sources": grounded_sources,
             }
         except urllib.error.HTTPError as he:
             last_status = he.code
@@ -305,7 +319,18 @@ Return STRICT JSON with keys:
         json_mode=True,
         temperature=0.45,
         max_output_tokens=2800,
+        use_google_search=True,
     )
+    if not res["ok"]:
+        # Safe fallback without Google Search tool if a free-tier model rejects grounding
+        res = generate_content(
+            system_prompt=ILOVEFINLAND_EDITORIAL_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            json_mode=True,
+            temperature=0.45,
+            max_output_tokens=2800,
+            use_google_search=False,
+        )
     if not res["ok"]:
         return res
     data = res["json"] or {}
@@ -315,16 +340,21 @@ Return STRICT JSON with keys:
             "status_code": 502,
             "error": "Gemini returned an unexpected format. Please retry.",
         }
+    grounded_sources = res.get("grounded_sources") or []
+    base_summary = data.get("change_summary") or f"Polished with Google Gemini ({res['model']})."
+    if grounded_sources:
+        base_summary = f"{base_summary} (Fact-checked live via Google Search · {len(grounded_sources)} web sources)"
     return {
         "ok": True,
         "model": res["model"],
+        "grounded_sources": grounded_sources,
         "proposal": {
             "headline": data.get("headline") or article.get("headline", ""),
             "short_description": data.get("short_description") or article.get("short_description", ""),
             "body_html": data.get("body_html") or article.get("body_html", ""),
             "seo_title": (data.get("seo_title") or article.get("seo_title", ""))[:60],
             "meta_description": (data.get("meta_description") or article.get("meta_description", ""))[:155],
-            "change_summary": data.get("change_summary") or f"Polished with Google Gemini ({res['model']}).",
+            "change_summary": base_summary,
         },
     }
 

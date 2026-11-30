@@ -3146,13 +3146,13 @@
           ${
             state.podcastCreateOpen
               ? `<div style="display:flex;gap:6px;margin-bottom:10px;padding:8px;border-radius:14px;background:rgba(7,17,34,0.82);border:1px solid rgba(56,189,248,0.25);">
-                  <input type="text" id="fl-pod-custom-topic" class="fl3-input-sm" placeholder="Topic (e.g. doctor, bus, kitchen)..." aria-label="Custom podcast topic" />
-                  <button type="button" class="fl3-btn" id="fl-walk-photo-btn" style="width:40px;padding:0;flex-shrink:0;" title="Build course from Homework Photo" aria-label="Upload Homework Photo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></button>
+                  <input type="text" id="fl-pod-custom-topic" class="fl3-input-sm" placeholder="Topic (e.g. doctor, bus) or upload photo/PDF..." aria-label="Custom podcast topic" />
+                  <button type="button" class="fl3-btn" id="fl-walk-photo-btn" style="width:40px;padding:0;flex-shrink:0;" title="Build Walk & Listen chapter from Class Photo or PDF" aria-label="Upload Class Photo or PDF"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></button>
                   <button type="button" class="fl3-btn primary" id="fl-pod-create-btn" style="padding:8px 12px;flex-shrink:0;" ${state.podcastCreating ? "disabled" : ""}>${state.podcastCreating ? `<span class="fl3-spin" aria-hidden="true"></span>` : "Create"}</button>
                 </div>`
               : ""
           }
-          <input type="file" id="fl-pod-hw-photo" accept="image/*" style="display:none;" />
+          <input type="file" id="fl-pod-hw-photo" accept="image/*,application/pdf" style="display:none;" />
 
           ${
             state.podcastQueueOpen
