@@ -1778,6 +1778,39 @@
     }
   }
 
+  function isTeacherQuestionOrName(fiText) {
+    const raw = String(fiText || "").trim();
+    if (raw.length < 3) return false;
+    const low = raw.toLowerCase();
+    if (raw.includes("?")) return true;
+    const myName = ((DB.getSettings().userName || "").trim().split(/\s+/)[0] || "").toLowerCase();
+    if (myName.length >= 3 && low.includes(myName)) return true;
+    if (/\b(mikä|mitä|missä|mistä|mihin|milloin|miksi|kuka|kenen|ketä|kuinka|paljonko|miten|millainen|minkä|minkälainen|kerro|vastaa|sano)\b/i.test(low)) {
+      return true;
+    }
+    if (/\b[a-zäöå]{2,}(ko|kö)\b/i.test(low)) {
+      return true;
+    }
+    return false;
+  }
+
+  async function acquireLiveWakeLock() {
+    try {
+      if (navigator.wakeLock && typeof navigator.wakeLock.request === "function") {
+        state.liveWakeLock = await navigator.wakeLock.request("screen");
+      }
+    } catch (_) {}
+  }
+
+  function releaseLiveWakeLock() {
+    try {
+      if (state.liveWakeLock) {
+        state.liveWakeLock.release().catch(() => {});
+        state.liveWakeLock = null;
+      }
+    } catch (_) {}
+  }
+
   function toggleLiveTranslation() {
     if (state.isLiveTranslating) {
       stopLiveTranslation();
@@ -1788,14 +1821,12 @@
     stopActiveAudio(true);
     stopPodcastPlayback(true);
     state.livePanelOpen = true;
+    state.liveMode = "subtitles";
+    state.liveLastHeard = "";
+    state.liveLastAutoSentAt = 0;
+    acquireLiveWakeLock();
 
-    // Standby 15s rolling audio buffer ALWAYS uses MediaRecorder across all devices (iPhone, iPad, Mac, Chrome)
-    if ((state.liveMode || "standby") === "standby") {
-      startRollingLiveListen();
-      return;
-    }
-
-    // In Live Subtitles mode: on iOS / iPadOS / Safari, webkitSpeechRecognition breaks continuous mode — use MediaRecorder!
+    // On iOS / iPadOS / Safari where continuous webkitSpeechRecognition pauses, use hands-free rolling MediaRecorder
     const ua = navigator.userAgent || "";
     const isIOSOrSafari =
       /iPad|iPhone|iPod/.test(ua) ||
@@ -1814,22 +1845,43 @@
       rec.interimResults = true;
       state.liveRecognition = rec;
       state.isLiveTranslating = true;
-      state.liveInterimText = "🔇 Listening silently for teacher's Finnish...";
+      state.liveInterimText = "Hands-free listening silently (0 quota until a question is heard)…";
+
+      state.liveTeacherAskedFn = () => {
+        const txt = (state.liveLastHeard || "").trim();
+        if (!txt) {
+          toast("Still listening — wait for the teacher to speak.", "info");
+          return;
+        }
+        state.liveInterimText = "Answering silently…";
+        renderLiveBannerOnly();
+        sendMessage(txt, { mode: "quick_class", silentLive: true });
+      };
 
       rec.onresult = (ev) => {
         let interim = "";
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
           const transcript = (ev.results[i][0].transcript || "").trim();
-          if (ev.results[i].isFinal && transcript.length > 1) {
-            state.liveInterimText = "⚡ Translating teacher silently...";
-            renderLiveBannerOnly();
-            sendMessage(transcript, { mode: "live_translate", silentLive: true });
+          if (!transcript) continue;
+          if (ev.results[i].isFinal && transcript.length > 2) {
+            state.liveLastHeard = transcript;
+            const now = Date.now();
+            if (isTeacherQuestionOrName(transcript) && now - (state.liveLastAutoSentAt || 0) > 3500) {
+              state.liveLastAutoSentAt = now;
+              state.liveInterimText = "Question detected — preparing silent A1/A2 answer…";
+              renderLiveBannerOnly();
+              sendMessage(transcript, { mode: "quick_class", silentLive: true });
+            } else {
+              state.liveInterimText = `Heard (0 quota): "${transcript}"`;
+              renderLiveBannerOnly();
+            }
           } else {
             interim += transcript + " ";
           }
         }
         if (interim.trim()) {
-          state.liveInterimText = "🗣️ Hearing: " + interim.trim();
+          state.liveLastHeard = interim.trim();
+          state.liveInterimText = `Listening: "${interim.trim()}"`;
           renderLiveBannerOnly();
         }
       };
@@ -1839,7 +1891,6 @@
           toast("Microphone permission denied.", "error");
           stopLiveTranslation();
         } else if (ev.error !== "no-speech") {
-          // Auto-fallback to MediaRecorder rolling audio on ANY browser speech error
           stopLiveTranslation();
           startRollingLiveListen();
         }
@@ -1850,8 +1901,11 @@
           try {
             rec.start();
           } catch (_) {
-            stopLiveTranslation();
-            startRollingLiveListen();
+            setTimeout(() => {
+              if (state.isLiveTranslating && state.liveRecognition) {
+                try { state.liveRecognition.start(); } catch (__) {}
+              }
+            }, 350);
           }
         }
       };
@@ -1866,6 +1920,7 @@
   function stopLiveTranslation() {
     state.isLiveTranslating = false;
     state.liveInterimText = "";
+    releaseLiveWakeLock();
     if (state.liveVadInterval) {
       clearInterval(state.liveVadInterval);
       state.liveVadInterval = null;
@@ -2992,13 +3047,15 @@
         ${
           showLiveBar
             ? `<div class="fl3-live-slim-bar" role="region" aria-label="Silent Classroom Live Controls">
-                <div class="fl3-live-head-row" style="margin-bottom:${state.isLiveTranslating && liveMode === "standby" ? "8px" : "0"};">
-                  <div class="fl3-live-mode-switch" role="tablist" aria-label="Classroom Live Mode">
-                    <button type="button" role="tab" aria-selected="${liveMode === "standby"}" class="fl3-live-mode-pill ${liveMode === "standby" ? "active" : ""}" data-fl-live-mode="standby">Standby (15s)</button>
-                    <button type="button" role="tab" aria-selected="${liveMode === "subtitles"}" class="fl3-live-mode-pill ${liveMode === "subtitles" ? "active" : ""}" data-fl-live-mode="subtitles">Subtitles</button>
+                <div class="fl3-live-head-row" style="margin-bottom:0;">
+                  <div style="display:inline-flex;align-items:center;gap:8px;min-width:0;">
+                    <span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:${state.isLiveTranslating ? "#10B981" : "#64748B"};flex-shrink:0;"></span>
+                    <span style="font-size:0.8rem;font-weight:700;color:#F8FAFC;white-space:nowrap;">Classroom Live</span>
+                    <span style="font-size:0.72rem;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Hands-Free · Auto Questions</span>
                   </div>
                   <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
-                    ${hasLiveMsgs && !state.isLiveTranslating ? `<button type="button" class="fl3-speaker-btn" id="fl-live-to-podcast" title="Turn class transcript into Walk &amp; Listen podcast">Class → Podcast</button>` : ""}
+                    ${hasLiveMsgs && !state.isLiveTranslating ? `<button type="button" class="fl3-speaker-btn" id="fl-live-to-podcast" title="Turn class transcript into Walk &amp; Listen chapter">Class → Audio</button>` : ""}
+                    ${state.isLiveTranslating ? `<button type="button" class="fl3-btn" id="fl-live-teacher-asked" style="padding:6px 10px;font-size:0.76rem;min-height:32px;" title="Translate the latest heard line now" ${state.liveCapturing ? "disabled" : ""}>${state.liveCapturing ? "Working…" : "Answer Now"}</button>` : ""}
                     <button type="button" class="fl3-btn ${state.isLiveTranslating ? "danger" : "primary"}" id="fl-live-btn" style="padding:6px 12px;font-size:0.78rem;min-height:32px;">
                       ${state.isLiveTranslating ? "Stop" : "Start"}
                     </button>
@@ -3007,14 +3064,7 @@
                 </div>
                 ${
                   state.isLiveTranslating
-                    ? `<div id="fl-live-interim" style="font-size:0.75rem;color:#6EE7B7;font-weight:600;margin-top:6px;">${esc(state.liveInterimText || (liveMode === "standby" ? "Standby active • 15s buffer (0 quota used)" : "Listening silently..."))}</div>`
-                    : ""
-                }
-                ${
-                  state.isLiveTranslating && liveMode === "standby"
-                    ? `<button type="button" class="fl3-teacher-asked-btn" id="fl-live-teacher-asked" style="margin:8px 0 0;padding:10px 14px;font-size:0.86rem;" ${state.liveCapturing ? "disabled" : ""}>
-                        ${state.liveCapturing ? `<span class="fl3-spin" aria-hidden="true"></span><span>Analyzing last 15s...</span>` : `<span>Teacher Asked Me! (Last 15s)</span>`}
-                      </button>`
+                    ? `<div id="fl-live-interim" style="font-size:0.76rem;color:#6EE7B7;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(state.liveInterimText || "Hands-free listening silently (0 quota until a question is heard)…")}</div>`
                     : ""
                 }
               </div>`
