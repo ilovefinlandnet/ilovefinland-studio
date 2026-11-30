@@ -8800,10 +8800,16 @@ body,
     padding: 0 !important;
   }
 
-  /* Eliminate Duplicate Floating Article Quickbar (top sticky bar already handles Save/Copy/Push/Publish) */
+  /* Eliminate Duplicate Floating Article Quickbar (higher specificity to override earlier rule) */
   #article-mobile-quickbar,
-  .article-mobile-quickbar {
+  .article-mobile-quickbar,
+  #view-review:not(.hidden) #article-mobile-quickbar,
+  #view-review.active-view #article-mobile-quickbar,
+  #view-review:not(.hidden) .article-mobile-quickbar,
+  #view-review.active-view .article-mobile-quickbar {
     display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
 
   /* Move Toasts to Top-Center on Mobile so they NEVER collide with Bottom Nav or Studio AI pill */
@@ -8961,11 +8967,37 @@ body,
     border-radius: 12px !important;
   }
 
+  .static-canvas-views {
+    width: 100% !important;
+    max-width: 312px !important;
+    margin: 0 auto !important;
+  }
+
   #panel-ig .static-canvas-views canvas,
   #panel-ig #carousel-canvas {
     width: 100% !important;
     height: auto !important;
+    max-width: 312px !important;
+  }
+
+  #panel-ig .pro-seg,
+  #panel-ig .pro-seg-5,
+  #panel-ig .static-format-switcher {
+    width: 100% !important;
     max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+  }
+
+  #panel-ig .pro-seg button,
+  #panel-ig .pro-seg-5 button,
+  #panel-ig .static-format-switcher button {
+    font-size: 11px !important;
+    padding: 6px 8px !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
   }
 
   .pro-stage-toolbar {
