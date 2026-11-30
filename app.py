@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "150.0",
+                    "app_version": "151.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -2603,6 +2603,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/package/next-photo":
             pkg_id = int(body.get("package_id", 0))
             exclude_ids = list(body.get("exclude_ids") or [])
+            custom_query = str(body.get("custom_query") or "").strip()
             try:
                 cur_bundle = get_package_bundle(pkg_id, db_path=db_path)
                 if not cur_bundle:
@@ -2631,6 +2632,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     city=art.get("city_location") or "",
                     summary=art.get("short_description") or "",
                     exclude_ids=exclude_ids,
+                    custom_query=custom_query,
                 )
                 if not auto_photo or not auto_photo.get("url"):
                     # If all unique candidates were exhausted, retry without exclusions to wrap around cleanly
@@ -2643,6 +2645,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                         city=art.get("city_location") or "",
                         summary=art.get("short_description") or "",
                         exclude_ids=[],
+                        custom_query=custom_query,
                     )
                 if not auto_photo or not auto_photo.get("url"):
                     self._send_json({"error": "No matching Wikimedia photo found right now. Try uploading your own."}, status=HTTPStatus.NOT_FOUND)

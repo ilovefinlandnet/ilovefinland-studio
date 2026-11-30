@@ -3059,8 +3059,8 @@ def audit_and_refine_article(
 
     # 9. Photo verification & protection for user-uploaded / custom cleared photos
     feat = art.get("featured_image") or {}
-    # Never overwrite user-uploaded or creator-contributed photos
-    if feat.get("photographer") in ("User Uploaded", "Direct Creator Upload") or feat.get("id", "").startswith("user-") or feat.get("id", "").startswith("ai-editorial-"):
+    # Never overwrite user-uploaded, creator-contributed, or verified Wikimedia/Openverse/Brand BG photos
+    if feat.get("photographer") in ("User Uploaded", "Direct Creator Upload", "ILF") or feat.get("id", "").startswith(("user-", "ai-editorial-", "wiki-", "ov-", "brand-bg-")):
         art["audit_checks"] = {
             "grammar_spelling": "verified",
             "headline_quality": "verified_seo_friendly",

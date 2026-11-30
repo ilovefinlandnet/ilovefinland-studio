@@ -3058,12 +3058,30 @@ def create_revision_from_comment(
             # Check if user asked for a new picture / photo / image (ONLY if no uploaded photo exists and no credit given)
             cb_low = comment_body.lower()
             if not has_uploaded_photo and not user_specified_credit and any(k in cb_low for k in ["wrong picture", "better picture", "suitable picture", "change picture", "new picture", "search picture"]):
-                new_photo = editorial_engine.search_editorial_photos(
-                    article.get("headline", pkg["title"]),
-                    instructions=f"{comment_body}\n{pkg['title']}",
-                    category=article.get("category", ""),
-                    section=article.get("section", ""),
-                )
+                new_photo = None
+                try:
+                    import wikimedia_photo_finder
+                    uploads_dir = resolve_uploads_dir()
+                    static_uploads = Path(__file__).parent / "static" / "assets" / "uploads"
+                    new_photo = wikimedia_photo_finder.find_and_cache_wikimedia_photo(
+                        topic=article.get("headline", pkg["title"]),
+                        uploads_dir=uploads_dir,
+                        static_uploads_dir=static_uploads,
+                        section=article.get("section", ""),
+                        category=article.get("category", ""),
+                        city=article.get("city_location", ""),
+                        summary=f"{comment_body}\n{article.get('short_description', '')}",
+                        exclude_ids=[feat_cur.get("id", ""), feat_cur.get("url", "")],
+                    )
+                except Exception:
+                    new_photo = None
+                if not new_photo:
+                    new_photo = editorial_engine.search_editorial_photos(
+                        article.get("headline", pkg["title"]),
+                        instructions=f"{comment_body}\n{pkg['title']}",
+                        category=article.get("category", ""),
+                        section=article.get("section", ""),
+                    )
                 article["featured_image"] = new_photo
                 article["image_credit"] = new_photo.get("credit_string") or article.get("image_credit")
                 article["image_caption"] = new_photo.get("caption") or article.get("image_caption")

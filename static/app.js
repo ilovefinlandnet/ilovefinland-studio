@@ -10360,7 +10360,7 @@ ${content}`;
 
     // Replacement photo upload for Article (auto-syncs to 1080x1350 Post & auto-fills alt text + Photo: credit)
     const triedWikiPhotosByPkg = {};
-    const fetchNextWikiPhoto = async (triggerBtn) => {
+    const fetchNextWikiPhoto = async (triggerBtn, customQuery = "") => {
       if (!currentPackageId) return;
       const btn = triggerBtn || $("btn-next-wiki-photo");
       const origText = btn ? btn.textContent : "";
@@ -10371,12 +10371,14 @@ ${content}`;
       try {
         const tried = triedWikiPhotosByPkg[currentPackageId] || [];
         const curVerNum = selectedVersion || (bundle ? bundle.package.current_version : 1);
+        const cq = (customQuery || "").trim();
         const res = await api("/api/package/next-photo", {
           method: "POST",
           body: JSON.stringify({
             package_id: currentPackageId,
             version: curVerNum,
             exclude_ids: tried,
+            custom_query: cq,
           }),
         });
         const newFeat = res?.featured_image;
@@ -10389,9 +10391,11 @@ ${content}`;
           if (currentPackageId) localStorage.removeItem(`ilf_d1_photo_${currentPackageId}`);
         } catch (_) {}
         await loadPackage(currentPackageId);
-        showToast("Updated photo from Wikimedia Commons.", "success");
+        const qLabel = newFeat?.matched_query ? ` for “${newFeat.matched_query}”` : "";
+        const agLabel = newFeat?.agency || "Wikimedia Commons";
+        showToast(`Matched photo${qLabel} (${agLabel}).`, "success");
       } catch (err) {
-        showToast(err.message || "Could not find another photo right now.", "warning");
+        showToast(err.message || "Could not find a matching photo right now.", "warning");
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -10400,8 +10404,22 @@ ${content}`;
       }
     };
 
-    $("btn-next-wiki-photo")?.addEventListener("click", () => fetchNextWikiPhoto($("btn-next-wiki-photo")));
+    $("btn-next-wiki-photo")?.addEventListener("click", () => {
+      const cq = ($("input-photo-search-query")?.value || "").trim();
+      fetchNextWikiPhoto($("btn-next-wiki-photo"), cq);
+    });
     $("btn-empty-find-photo")?.addEventListener("click", () => fetchNextWikiPhoto($("btn-empty-find-photo")));
+    $("btn-photo-search-go")?.addEventListener("click", () => {
+      const cq = ($("input-photo-search-query")?.value || "").trim();
+      fetchNextWikiPhoto($("btn-photo-search-go"), cq);
+    });
+    $("input-photo-search-query")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const cq = ($("input-photo-search-query")?.value || "").trim();
+        fetchNextWikiPhoto($("btn-photo-search-go"), cq);
+      }
+    });
 
     const applyBrandBackground = async (triggerBtn) => {
       if (!currentPackageId) return;

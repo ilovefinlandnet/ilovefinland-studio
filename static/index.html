@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=150.0" />
+  <link rel="stylesheet" href="/styles.css?v=151.0" />
   <link rel="stylesheet" href="/reel-studio.css?v=55.0" />
   <link rel="stylesheet" href="/finnish-lab.css?v=126.0" />
   <link rel="icon" type="image/png" href="/assets/ilf-heart.png" />
@@ -1528,12 +1528,16 @@
                                   <span>Replace</span>
                                   <input type="file" id="input-upload-featured" accept="image/jpeg,image/png,image/webp" style="display:none;" />
                                 </label>
-                                <button type="button" id="btn-next-wiki-photo" class="btn btn-secondary btn-xs" title="Cycle to another free Wikimedia Commons Finland photo" style="padding:6px 10px;border:1px solid rgba(56,189,248,0.35);color:#7DD3FC;background:rgba(6,18,36,0.85);font-weight:600;">Next Photo</button>
+                                <button type="button" id="btn-next-wiki-photo" class="btn btn-secondary btn-xs" title="Cycle to another topic-matched free CC Finland photo" style="padding:6px 10px;border:1px solid rgba(56,189,248,0.35);color:#7DD3FC;background:rgba(6,18,36,0.85);font-weight:600;">Next Photo</button>
                                 <button type="button" id="btn-use-brand-bg" class="btn btn-secondary btn-xs" title="Apply or cycle clean text-free ILoveFinland Brand Background (4 Nordic styles)" style="padding:6px 10px;border:1px solid rgba(125,211,252,0.28);color:#E2E8F0;background:rgba(6,25,66,0.92);font-weight:600;">Brand BG</button>
                                 <button type="button" id="btn-quick-ai-photo" class="btn btn-ghost btn-xs" style="padding:6px 9px;">Archive</button>
                                 <button type="button" class="btn btn-ghost btn-xs" id="btn-save-photos-featured" style="padding:6px 9px;">Save</button>
                                 <button type="button" class="btn btn-ghost btn-xs btn-download-img" data-format="jpeg" id="btn-dl-jpeg" style="padding:6px 9px;">JPG</button>
                                 <button type="button" class="btn btn-ghost btn-xs btn-download-img" data-format="png" id="btn-dl-png" style="padding:6px 9px;">PNG</button>
+                              </div>
+                              <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">
+                                <input type="text" id="input-photo-search-query" class="form-control" placeholder="Search exact photo (e.g. Turku Cathedral, Helsinki tram)…" style="height:30px;font-size:12px;padding:4px 9px;background:rgba(6,11,21,0.9);border:1px solid rgba(148,163,184,0.2);border-radius:7px;flex:1;" />
+                                <button type="button" id="btn-photo-search-go" class="btn btn-secondary btn-xs" style="height:30px;padding:0 11px;font-size:11.5px;font-weight:600;white-space:nowrap;">Find Photo</button>
                               </div>
                             </div>
                           </div>
@@ -3489,7 +3493,7 @@
   </div>
 
   <script src="/reel-studio.js?v=146.0"></script>
-  <script src="/app.js?v=150.0"></script>
+  <script src="/app.js?v=151.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

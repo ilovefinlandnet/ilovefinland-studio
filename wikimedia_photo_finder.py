@@ -1,8 +1,15 @@
 """
-ILoveFinland Studio — Free ($0) Wikimedia Commons Auto-Photo Finder
-Automatically searches Wikimedia Commons for authentic, high-resolution,
-CC-licensed Finland photography with verified photographer attribution
-and topic-aware fallbacks (traffic, rescue, weather, transport, politics, etc.).
+ILoveFinland Studio — Free ($0) Topic-Accurate Editorial Photo Finder (v151.0)
+Finds authentic, high-resolution, CC-licensed Finland photography that genuinely
+matches the article's subject:
+  1. Strict word-boundary (\b) matching — eliminates false substring triggers
+     (e.g. "bus" in "business", "port" in "report", "ice" in "price", "fire" in "fireworks").
+  2. Entity & Headline-First search — specific Finnish landmarks, cities, dishes,
+     and institutions are searched directly (including Wikipedia human-curated lead images).
+  3. Relevance Scoring + Hard Junk Filter — rejects B&W historical archive scans,
+     maps, flags, logos, plaques, drawings, and wrong-city photos; ranks candidates
+     by headline keyword overlap, city match, recency, and editorial framing.
+  4. Free Openverse CC-licensed fallback when Wikimedia Commons has no strong match.
 """
 
 import hashlib
@@ -12,110 +19,175 @@ import re
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-_USER_AGENT = "ILoveFinlandStudio/2.0 (https://ilovefinland.net; contact@ilovefinland.net)"
+_USER_AGENT = "ILoveFinlandStudio/2.1 (https://ilovefinland.net; contact@ilovefinland.net)"
 
-_STOP_WORDS = {
+_STOP_WORDS: Set[str] = {
     "the", "a", "an", "and", "or", "for", "to", "in", "on", "of", "with", "at", "by",
-    "from", "as", "is", "are", "was", "were", "be", "been", "this", "that", "these",
-    "those", "how", "what", "why", "when", "where", "who", "new", "more", "most",
-    "says", "said", "urges", "plans", "set", "gets", "will", "can", "could", "should",
-    "may", "might", "after", "before", "during", "over", "under", "into", "about",
-    "your", "our", "their", "its", "all", "best", "top", "guide", "complete", "update",
-    "news", "report", "major", "serious", "closed", "2025", "2026", "2027", "january",
-    "february", "march", "april", "june", "july", "august", "september", "october",
-    "november", "december",
+    "from", "as", "is", "are", "was", "were", "be", "been", "being", "this", "that",
+    "these", "those", "how", "what", "why", "when", "where", "who", "which", "new",
+    "more", "most", "says", "said", "urges", "plans", "plan", "set", "gets", "get",
+    "will", "can", "could", "should", "may", "might", "after", "before", "during",
+    "over", "under", "into", "about", "your", "our", "their", "its", "all", "best",
+    "top", "guide", "complete", "update", "news", "report", "reports", "reported",
+    "major", "serious", "closed", "open", "opens", "opening", "year", "years", "day",
+    "days", "week", "weeks", "month", "months", "today", "tomorrow", "now", "here",
+    "there", "still", "just", "also", "very", "much", "many", "some", "few", "first",
+    "second", "third", "last", "next", "make", "makes", "made", "take", "takes",
+    "want", "wants", "need", "needs", "know", "see", "look", "find", "things", "thing",
+    "2024", "2025", "2026", "2027", "january", "february", "march", "april", "june",
+    "july", "august", "september", "october", "november", "december",
 }
 
-_FINNISH_PLACES = [
+_FINNISH_CITIES: List[str] = [
     "helsinki", "tampere", "turku", "oulu", "rovaniemi", "lapland", "porvoo", "espoo",
-    "vantaa", "jyväskylä", "kuopio", "lahti", "vaasa", "lappeenranta", "kemi", "levi",
-    "ruka", "saariselkä", "ylläs", "inari", "saimaa", "åland", "suomenlinna", "nuuksio",
-    "finland", "finnish",
+    "vantaa", "jyväskylä", "jyvaskyla", "kuopio", "lahti", "vaasa", "lappeenranta",
+    "kemi", "levi", "ruka", "saariselkä", "saariselka", "ylläs", "yllas", "inari",
+    "saimaa", "åland", "aland", "suomenlinna", "nuuksio", "kotka", "pori", "joensuu",
+    "hämeenlinna", "hameenlinna", "seinäjoki", "seinajoki", "mikkeli", "rauma", "naantali",
 ]
 
+_FINNISH_PLACES: Set[str] = set(_FINNISH_CITIES) | {"finland", "finnish", "suomi"}
+
+# Reject non-photographic, historical, or low-value Wikimedia files
 _BAD_FILENAME_TOKENS = (
-    "logo", "flag", "map", "vaakuna", "coat_of_arms", "coat-of-arms", "icon",
-    "diagram", "chart", "graph", "signature", "stamp", "emblem", "seal", "banner",
-    "poster", "flyer", "screenshot", "portrait_of", "gravestone", "plaque", "sign_",
+    "logo", "flag", "map", "vaakuna", "coat_of_arms", "coat-of-arms", "coat of arms",
+    "icon", "diagram", "chart", "graph", "signature", "stamp", "emblem", "seal",
+    "banner", "poster", "flyer", "screenshot", "gravestone", "headstone", "tombstone",
+    "cemetery", "plaque", "memorial_plaque", "sign_", "street_sign", "road_sign",
+    "postcard", "postikortti", "engraving", "painting", "drawing", "sketch", "cartoon",
+    "caricature", "comic", "book_cover", "front_page", "newspaper", "blueprint",
+    "floor_plan", "floorplan", "schema", "ticket", "receipt", "coin", "medal",
+    "banknote", "statue_of", "bust_of", "herbarium", "specimen", "microscope",
 )
 
-# Topic-aware visual fallbacks so a road collision never gets sunny Helsinki Senate Square
-_TOPIC_VISUAL_RULES: List[tuple] = [
+_BAD_META_TOKENS = (
+    "coat of arms", "locator map", "svg", "vector", "black and white", "monochrome",
+    "postcard", "engraving", "lithograph", "oil on canvas", "watercolor", "drawing",
+    "gravestone", "memorial plaque", "historical archive", "museum object",
+    "book cover", "newspaper page", "floor plan", "diagram", "schematic",
+)
+
+_OLD_YEAR_RE = re.compile(r"\b(18\d{2}|19[0-8]\d)\b")
+_MODERN_YEAR_RE = re.compile(r"\b(201\d|202[0-6])\b")
+
+# Word-boundary-safe topic visual rules: (regex_pattern, list_of_editorial_queries)
+# ORDER MATTERS: more specific themes (fireworks, christmas, food, tech) come before broad ones.
+_TOPIC_VISUAL_RULES: List[Tuple[re.Pattern, List[str]]] = [
     (
-        ("collision", "crash", "accident", "traffic", "road", "highway", "motorway", "truck", "lorry", "driving", "tyre", "tire", "lane"),
-        ["Finland highway road", "Finnish police car", "Finland winter road traffic"],
+        re.compile(r"\b(fireworks|new year'?s eve|lux helsinki|light walk|light festival)\b", re.I),
+        ["Helsinki fireworks night", "Lux Helsinki light festival", "Helsinki winter lights night"],
     ),
     (
-        ("fire", "rescue", "emergency", "ambulance", "blaze", "smoke", "evacuat"),
-        ["Finland fire engine", "Finnish rescue department", "Ambulance Finland"],
+        re.compile(r"\b(christmas market|tuomaan markkinat|joulutori|christmas|joulupukki|santa claus)\b", re.I),
+        ["Helsinki Christmas Market Senate Square", "Rovaniemi Santa Claus Village winter", "Helsinki Christmas lights"],
     ),
     (
-        ("police", "crime", "court", "arrest", "suspect", "investigation", "border", "customs"),
-        ["Finnish police car", "Poliisi Finland", "Helsinki police"],
+        re.compile(r"\b(karelian pie|karjalanpiirakka|piirakka|munavoi|rye bread|ruisleipä)\b", re.I),
+        ["Karjalanpiirakka Karelian pie Finland", "Finnish rye bread bakery"],
     ),
     (
-        ("train", "rail", "vr ", "metro", "tram", "bus", "commut", "station"),
-        ["VR train Finland", "Helsinki Central Station train", "Helsinki tram"],
+        re.compile(r"\b(salmon soup|lohikeitto|fish soup|korvapuusti|cinnamon roll|pullaa|bakery|pastry|cafe|coffee)\b", re.I),
+        ["Lohikeitto Finnish salmon soup", "Korvapuusti Finnish cinnamon roll", "Helsinki cafe coffee Finland"],
     ),
     (
-        ("airport", "flight", "finnair", "airline", "aviation", "plane"),
-        ["Helsinki Airport Finland", "Finnair aircraft Helsinki"],
+        re.compile(r"\b(restaurant|michelin|chef|dining|bistro|food|culinary|cuisine|brunch|market hall)\b", re.I),
+        ["Helsinki Old Market Hall food", "Helsinki restaurant dining", "Finnish food dish"],
     ),
     (
-        ("ferry", "ship", "cruise", "port", "harbour", "harbor", "icebreaker", "vessel"),
-        ["Helsinki harbour ferry", "Icebreaker Finland Baltic Sea"],
+        re.compile(r"\b(aurora|northern lights|revontulet)\b", re.I),
+        ["Aurora Borealis Lapland Finland", "Northern lights Rovaniemi Finland"],
     ),
     (
-        ("snow", "storm", "frost", "cold", "wind", "weather", "ice", "sub-zero", "blizzard", "winter"),
-        ["Finland winter snow landscape", "Helsinki winter snow", "Lapland winter snow"],
+        re.compile(r"\b(reindeer|lapland|rovaniemi|inari|saariselkä|saariselka|levi|ylläs|yllas|ruka|arctic)\b", re.I),
+        ["Lapland Finland winter landscape", "Reindeer Lapland Finland", "Rovaniemi winter Finland"],
     ),
     (
-        ("parliament", "government", "minister", "president", "stubb", "orpo", "nato", "defence", "defense", "budget", "tax", "law", "bill", "election"),
-        ["Parliament House Helsinki", "Eduskuntatalo Helsinki", "Government Palace Helsinki"],
+        re.compile(r"\b(sauna|avanto|ice swimming|cold plunge|lakeside)\b", re.I),
+        ["Finnish sauna lake Finland", "Löyly Helsinki sauna", "Finland lake wooden sauna"],
     ),
     (
-        ("hospital", "health", "doctor", "nurse", "clinic", "patient", "medical", "kela"),
-        ["Hospital Finland building", "Helsinki University Hospital"],
+        re.compile(r"\b(collision|car crash|traffic accident|road accident|motorway|highway|studded tyres|winter tyres|truck crash|lorry|speeding|drunk driving)\b", re.I),
+        ["Finland highway road winter", "Finnish police car", "Finland motorway traffic"],
     ),
     (
-        ("school", "university", "student", "education", "teacher", "campus"),
-        ["University of Helsinki", "Aalto University Espoo"],
+        re.compile(r"\b(wildfire|house fire|apartment fire|building fire|forest fire|firefighter|firefighters|fire engine|rescue department|pelastuslaitos|ambulance|blaze|evacuation)\b", re.I),
+        ["Finland fire engine rescue", "Pelastuslaitos Finland fire truck", "Ambulance Finland emergency"],
     ),
     (
-        ("hockey", "liiga", "ski", "football", "rally", "sport", "championship", "olympic", "marathon"),
-        ["Ice hockey Finland", "Cross-country skiing Finland", "Helsinki Olympic Stadium"],
+        re.compile(r"\b(police|poliisi|crime|court|arrest|arrested|suspect|stabbing|shooting|robbery|homicide|border guard|rajavartiolaitos|customs|tulli)\b", re.I),
+        ["Finnish police car Poliisi", "Helsinki police Finland", "Finnish Border Guard"],
     ),
     (
-        ("aurora", "northern lights", "lapland", "santa", "reindeer", "arctic"),
-        ["Aurora Borealis Lapland Finland", "Rovaniemi Lapland winter", "Reindeer Lapland Finland"],
+        re.compile(r"\b(vr train|train|trains|railway|railroad|rail|metro|tram|trams|hsl|commuter|railway station|public transport|city bus)\b", re.I),
+        ["VR train Finland", "Helsinki tram street", "Helsinki Central Railway Station"],
     ),
     (
-        ("sauna", "lake", "forest", "national park", "hiking", "nature", "wildlife", "bear", "wolf"),
-        ["Finnish sauna lake", "Finland national park forest", "Lake Saimaa Finland"],
+        re.compile(r"\b(airport|helsinki-vantaa|finnair|flight|flights|airline|aviation|runway|passenger plane)\b", re.I),
+        ["Helsinki Airport terminal Finland", "Finnair aircraft Helsinki Airport"],
     ),
     (
-        ("food", "restaurant", "cafe", "coffee", "salmon", "bakery", "pastry", "korvapuusti", "michelin", "chef"),
-        ["Finnish salmon soup lohikeitto", "Korvapuusti cinnamon roll Finland", "Helsinki cafe restaurant"],
+        re.compile(r"\b(ferry|ferries|cruise ship|harbour|harbor|icebreaker|viking line|silja line|tallink|baltic sea|port of helsinki|port of turku|cargo ship|maritime)\b", re.I),
+        ["Helsinki harbour ferry", "Viking Line Silja Line Helsinki", "Icebreaker Finland Baltic Sea"],
     ),
     (
-        ("christmas", "market", "concert", "festival", "choral", "light walk", "new year", "fireworks", "music", "film"),
-        ["Helsinki Christmas Market", "Turku Cathedral winter", "Helsinki concert festival"],
+        re.compile(r"\b(snowstorm|snowfall|blizzard|heavy snow|frost|freezing|sub-zero|cold snap|winter storm|black ice|icy roads|weather warning)\b", re.I),
+        ["Helsinki winter snow street", "Finland winter snow landscape", "Finland winter road snow"],
     ),
     (
-        ("economy", "bank", "strike", "union", "nokia", "energy", "electricity", "nuclear", "wind", "housing", "rent"),
-        ["Helsinki skyline architecture", "Finland wind turbine energy", "Helsinki modern architecture"],
+        re.compile(r"\b(parliament|eduskunta|government|prime minister|minister|president|stubb|orpo|nato|defence|defense|military|conscription|election|taxation|budget|legislation)\b", re.I),
+        ["Parliament House Helsinki Eduskuntatalo", "Government Palace Helsinki", "Helsinki Senate Square"],
+    ),
+    (
+        re.compile(r"\b(hospital|healthcare|doctor|doctors|nurse|nurses|clinic|patient|medical|kela|pharmacy|vaccine|vaccination|flu|mental health)\b", re.I),
+        ["Helsinki University Hospital Meilahti", "Hospital building Finland"],
+    ),
+    (
+        re.compile(r"\b(school|schools|university|universities|student|students|education|teacher|teachers|campus|daycare|kindergarten|aalto)\b", re.I),
+        ["University of Helsinki building", "Aalto University Otaniemi Espoo", "Oodi Helsinki Central Library"],
+    ),
+    (
+        re.compile(r"\b(ice hockey|liiga|leijonat|skiing|cross-country skiing|football|huuhkajat|rally|wrc|olympic|marathon|athletics|tennis|basketball)\b", re.I),
+        ["Ice hockey Finland arena", "Cross-country skiing Finland", "Helsinki Olympic Stadium"],
+    ),
+    (
+        re.compile(r"\b(electricity|power grid|nuclear|olkiluoto|wind power|wind turbine|solar power|energy price|district heating|renewable energy|climate)\b", re.I),
+        ["Wind turbine Finland energy", "Olkiluoto nuclear power plant Finland", "Finland power grid energy"],
+    ),
+    (
+        re.compile(r"\b(housing|apartment|apartments|rent|rental|mortgage|real estate|property|construction|urban development)\b", re.I),
+        ["Helsinki residential apartment architecture", "Kalasatama Helsinki modern buildings", "Helsinki architecture street"],
+    ),
+    (
+        re.compile(r"\b(migri|residence permit|work permit|visa|citizenship|immigration|immigrant|expat|international worker|asylum)\b", re.I),
+        ["Helsinki city center street Finland", "Helsinki Central Station architecture"],
+    ),
+    (
+        re.compile(r"\b(grocery|supermarket|inflation|food prices|retail|shopping|mall|stockmann|prisma|k-market|lidl|consumer)\b", re.I),
+        ["Aleksanterinkatu Helsinki shopping street", "Helsinki Old Market Hall", "Kamppi Helsinki shopping"],
+    ),
+    (
+        re.compile(r"\b(tech|startup|startups|slush|nokia|supercell|artificial intelligence|software|cyber|data center|gaming|economy|bank|layoffs|unemployment|strike|union)\b", re.I),
+        ["Keilaniemi Espoo Finland business", "Helsinki modern business architecture", "Helsinki skyline cityscape"],
+    ),
+    (
+        re.compile(r"\b(concert|festival|choral|opera|symphony|music|theatre|theater|museum|exhibition|art gallery|film festival|flow festival|ruisrock|tuska)\b", re.I),
+        ["Helsinki Music Centre Musiikkitalo", "Kiasma Helsinki museum", "Helsinki concert festival"],
+    ),
+    (
+        re.compile(r"\b(national park|nuuksio|saimaa|hiking|forest|mushroom|berry|wildlife|bear|wolf|ringed seal|archipelago|nature trail)\b", re.I),
+        ["Nuuksio National Park Finland", "Lake Saimaa Finland nature", "Finland forest lake landscape"],
     ),
 ]
 
-_SECTION_FALLBACK_QUERIES = {
-    "events": ["Helsinki Finland festival concert", "Finland winter lights event"],
-    "travel": ["Lapland Finland scenic landscape", "Porvoo Finland winter"],
-    "food & restaurants": ["Finnish food cafe Helsinki", "Korvapuusti coffee Finland"],
-    "things to do": ["Finland outdoor nature lake", "Finnish sauna winter"],
-    "finland guide": ["Helsinki Finland city street", "Finland architecture street"],
-    "news": ["Helsinki Finland cityscape", "Finland city street architecture"],
+_SECTION_FALLBACK_QUERIES: Dict[str, List[str]] = {
+    "events": ["Helsinki festival concert", "Helsinki Senate Square evening"],
+    "travel": ["Porvoo Finland scenic", "Lapland Finland landscape"],
+    "food & restaurants": ["Helsinki Old Market Hall food", "Finnish cafe coffee Helsinki"],
+    "things to do": ["Nuuksio National Park Finland", "Finnish sauna lake"],
+    "finland guide": ["Helsinki Finland street architecture", "Oodi Helsinki library"],
+    "news": ["Helsinki Finland cityscape", "Helsinki city street architecture"],
 }
 
 
@@ -127,49 +199,96 @@ def _strip_html(text: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
+def _extract_keywords(text: str) -> List[str]:
+    clean = re.sub(r"[^\w\säöåÄÖÅ-]", " ", text or "").strip()
+    out: List[str] = []
+    seen: Set[str] = set()
+    for w in clean.split():
+        wl = w.lower().strip("-")
+        if len(wl) > 2 and wl not in _STOP_WORDS and not wl.isdigit() and wl not in seen:
+            seen.add(wl)
+            out.append(w)
+    return out
+
+
+def _detect_city(text: str, explicit_city: str = "") -> str:
+    if explicit_city and explicit_city.strip().lower() not in ("", "finland", "nationwide", "various"):
+        return explicit_city.strip()
+    low = (text or "").lower()
+    for c in _FINNISH_CITIES:
+        if re.search(r"\b" + re.escape(c) + r"\b", low):
+            return c.capitalize()
+    return ""
+
+
 def _build_search_queries(
     topic: str,
     section: str = "",
     category: str = "",
     city: str = "",
     summary: str = "",
-) -> List[str]:
-    clean_topic = re.sub(r"[^\w\säöåÄÖÅ-]", " ", topic or "").strip()
-    combined_lower = f"{clean_topic} {summary or ''}".lower()
-    words = [w for w in clean_topic.split() if len(w) > 2 and w.lower() not in _STOP_WORDS]
+    custom_query: str = "",
+) -> Tuple[List[str], List[str], str]:
+    """Return (ordered_queries, headline_keywords, detected_city)."""
+    if custom_query and custom_query.strip():
+        cq = custom_query.strip()
+        kws = _extract_keywords(cq)
+        det_city = _detect_city(cq, city)
+        queries = [cq]
+        if "finland" not in cq.lower():
+            queries.append(f"{cq} Finland")
+        return queries, kws, det_city
 
-    has_place = any(p in combined_lower for p in _FINNISH_PLACES)
+    headline_kws = _extract_keywords(topic)
+    det_city = _detect_city(f"{topic} {summary}", city)
+    headline_low = (topic or "").lower()
+    has_place_in_headline = any(re.search(r"\b" + re.escape(p) + r"\b", headline_low) for p in _FINNISH_PLACES)
+
     queries: List[str] = []
 
-    # 1. Topic-aware visual rules first for breaking/specific news themes (traffic, rescue, weather, politics, etc.)
-    matched_topic_queries: List[str] = []
-    for keywords, fallback_list in _TOPIC_VISUAL_RULES:
-        if any(kw in combined_lower for kw in keywords):
-            matched_topic_queries.extend(fallback_list)
+    # 1. Direct headline entity query FIRST when headline names a concrete Finnish place/landmark/subject
+    if headline_kws:
+        core_3 = " ".join(headline_kws[:3])
+        core_4 = " ".join(headline_kws[:4])
+        if has_place_in_headline:
+            queries.append(core_4)
+            if core_3 != core_4:
+                queries.append(core_3)
+        else:
+            place_hint = det_city if det_city else "Finland"
+            queries.append(f"{core_3} {place_hint}")
+
+    # 2. Topic-aware visual rules matched on HEADLINE first (word-boundary safe!)
+    matched_rule_queries: List[str] = []
+    for pattern, rule_queries in _TOPIC_VISUAL_RULES:
+        if pattern.search(topic or ""):
+            matched_rule_queries.extend(rule_queries)
             break
 
-    # 2. Direct topic query (works great for landmarks, cities, festivals, foods)
-    if words and not matched_topic_queries:
-        core = " ".join(words[:4])
-        if has_place:
-            queries.append(core)
-        else:
-            place_hint = city.strip() if city and city.strip().lower() not in ("finland", "nationwide") else "Finland"
-            queries.append(f"{core} {place_hint}")
+    # Only fall back to matching summary if headline didn't trigger any visual rule
+    if not matched_rule_queries and summary:
+        for pattern, rule_queries in _TOPIC_VISUAL_RULES:
+            if pattern.search(summary):
+                matched_rule_queries.extend(rule_queries)
+                break
 
-    # Add matched topic visual queries right at the top so traffic/rescue/politics/etc. get accurate visuals
-    queries.extend(matched_topic_queries)
+    # If a city is known (e.g. Turku, Tampere, Oulu), prepend a city-scoped version of the top rule
+    if matched_rule_queries and det_city and det_city.lower() not in ("helsinki", "finland"):
+        top_r = matched_rule_queries[0]
+        if det_city.lower() not in top_r.lower():
+            # Replace generic "Helsinki" or "Finland" with the actual article city for first attempt
+            city_scoped = re.sub(r"\bHelsinki\b", det_city, top_r, flags=re.I)
+            if det_city.lower() not in city_scoped.lower():
+                city_scoped = f"{det_city} {top_r}"
+            queries.append(city_scoped)
 
-    # Also try direct topic query after topic rules if not already added
-    if words and matched_topic_queries:
-        core = " ".join(words[:3])
-        queries.append(f"{core} Finland" if not has_place else core)
+    queries.extend(matched_rule_queries)
 
     # 3. City fallback
-    if city and city.strip() and city.strip().lower() not in ("finland", "nationwide"):
-        queries.append(f"{city.strip()} Finland")
+    if det_city:
+        queries.append(f"{det_city} Finland")
 
-    # 4. Section fallback last
+    # 4. Section fallback (only as last resort)
     sec_key = (section or "").lower().strip()
     if sec_key in _SECTION_FALLBACK_QUERIES:
         queries.extend(_SECTION_FALLBACK_QUERIES[sec_key])
@@ -179,24 +298,213 @@ def _build_search_queries(
         queries.append("Helsinki Finland cityscape")
 
     # Deduplicate preserving order
-    seen = set()
-    out = []
+    seen: Set[str] = set()
+    deduped: List[str] = []
     for q in queries:
-        ql = q.lower().strip()
+        ql = re.sub(r"\s+", " ", q).strip().lower()
         if ql and ql not in seen:
             seen.add(ql)
-            out.append(q.strip())
-    return out[:5]
+            deduped.append(re.sub(r"\s+", " ", q).strip())
+    return deduped[:6], [k.lower() for k in headline_kws], det_city
 
 
-def _search_commons_candidates(query: str, timeout: float = 5.5) -> List[Dict[str, Any]]:
+def _is_junk_candidate(title_l: str, desc_l: str, cats_l: str, allow_historical: bool = False) -> bool:
+    if any(tok in title_l for tok in _BAD_FILENAME_TOKENS):
+        return True
+    meta_blob = f"{desc_l} {cats_l}"
+    if any(tok in meta_blob for tok in _BAD_META_TOKENS):
+        return True
+    if not allow_historical:
+        if _OLD_YEAR_RE.search(title_l) or _OLD_YEAR_RE.search(cats_l):
+            return True
+    return False
+
+
+def _score_candidate(
+    cand: Dict[str, Any],
+    headline_kws: List[str],
+    query_kws: List[str],
+    det_city: str,
+    allow_historical: bool = False,
+) -> int:
+    title_l = (cand.get("title") or "").lower()
+    desc_l = (cand.get("description") or "").lower()
+    cats_l = (cand.get("categories") or "").lower()
+    date_s = str(cand.get("date_original") or "")
+
+    score = 0
+    # 1. Headline keyword overlap (strongest signal of actual relevance)
+    for kw in headline_kws:
+        if len(kw) < 3:
+            continue
+        pat = r"\b" + re.escape(kw)
+        if re.search(pat, title_l):
+            score += 18
+        elif re.search(pat, desc_l) or re.search(pat, cats_l):
+            score += 10
+
+    # 2. Active search query keyword overlap
+    for kw in query_kws:
+        if len(kw) < 3 or kw in headline_kws:
+            continue
+        pat = r"\b" + re.escape(kw)
+        if re.search(pat, title_l):
+            score += 10
+        elif re.search(pat, desc_l) or re.search(pat, cats_l):
+            score += 6
+
+    # 3. City accuracy (+12 right city, -25 wrong Finnish city)
+    if det_city:
+        dc_l = det_city.lower()
+        if re.search(r"\b" + re.escape(dc_l) + r"\b", f"{title_l} {desc_l} {cats_l}"):
+            score += 12
+        else:
+            for other_c in _FINNISH_CITIES:
+                if other_c != dc_l and other_c != "lapland" and re.search(r"\b" + re.escape(other_c) + r"\b", title_l):
+                    score -= 25
+                    break
+
+    # 4. Finland authenticity bonus
+    if any(tok in f"{title_l} {desc_l} {cats_l}" for tok in ("finland", "finnish", "suomi", "helsinki", "tampere", "turku", "oulu", "lapland", "espoo", "porvoo")):
+        score += 8
+
+    # 5. Modern photography preference
+    if not allow_historical:
+        if _MODERN_YEAR_RE.search(date_s) or _MODERN_YEAR_RE.search(title_l):
+            score += 6
+        elif _OLD_YEAR_RE.search(date_s):
+            score -= 30
+
+    # 6. Editorial framing & crisp resolution bonus
+    w = int(cand.get("width") or 0)
+    h = int(cand.get("height") or 0)
+    ratio = w / max(h, 1)
+    if 1.15 <= ratio <= 1.85:
+        score += 5
+    if w >= 1400:
+        score += 4
+
+    # 7. Wikipedia curated lead image bonus
+    if cand.get("is_wiki_lead"):
+        score += 20
+
+    return score
+
+
+def _search_wikipedia_lead_photo(
+    query: str,
+    allow_historical: bool = False,
+    timeout: float = 4.5,
+) -> Optional[Dict[str, Any]]:
+    """Fetch Wikipedia's human-curated lead image for a specific entity/landmark/dish."""
+    try:
+        params = urllib.parse.urlencode({
+            "action": "query",
+            "format": "json",
+            "generator": "search",
+            "gsrsearch": query,
+            "gsrlimit": "3",
+            "prop": "pageimages|pageterms",
+            "piprop": "original|name",
+            "pilicense": "free",
+        })
+        url = f"https://en.wikipedia.org/w/api.php?{params}"
+        req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        pages = (data.get("query") or {}).get("pages") or {}
+        if not pages:
+            return None
+
+        sorted_pages = sorted(pages.values(), key=lambda p: p.get("index", 999))
+        for page in sorted_pages:
+            page_title = str(page.get("title") or "")
+            img_name = str(page.get("pageimage") or "")
+            orig = page.get("original") or {}
+            img_url = str(orig.get("source") or "")
+            w = int(orig.get("width") or 0)
+            h = int(orig.get("height") or 0)
+            if not img_url or not img_name or w < 800 or h < 500:
+                continue
+            if not img_url.lower().endswith((".jpg", ".jpeg", ".webp")):
+                continue
+            ratio = w / max(h, 1)
+            if ratio < 0.75 or ratio > 2.3:
+                continue
+            if _is_junk_candidate(img_name.lower(), page_title.lower(), "", allow_historical=allow_historical):
+                continue
+
+            # Fetch clean thumburl + attribution from Wikimedia Commons for this exact file
+            commons_params = urllib.parse.urlencode({
+                "action": "query",
+                "format": "json",
+                "titles": f"File:{img_name}",
+                "prop": "imageinfo",
+                "iiprop": "url|size|mime|extmetadata",
+                "iiurlwidth": "1400",
+            })
+            c_url = f"https://commons.wikimedia.org/w/api.php?{commons_params}"
+            c_req = urllib.request.Request(c_url, headers={"User-Agent": _USER_AGENT})
+            with urllib.request.urlopen(c_req, timeout=timeout) as c_resp:
+                c_data = json.loads(c_resp.read().decode("utf-8"))
+            c_pages = (c_data.get("query") or {}).get("pages") or {}
+            c_page = next(iter(c_pages.values()), {})
+            infos = c_page.get("imageinfo") or []
+            if not infos:
+                continue
+            info = infos[0]
+            meta = info.get("extmetadata") or {}
+            lic = _strip_html((meta.get("LicenseShortName") or {}).get("value") or "")
+            lic_l = lic.lower()
+            if not any(k in lic_l for k in ("cc", "public domain", "pd", "free", "gfdl")):
+                continue
+            desc = _strip_html((meta.get("ImageDescription") or {}).get("value") or "")
+            cats = _strip_html((meta.get("Categories") or {}).get("value") or "")
+            date_orig = _strip_html((meta.get("DateTimeOriginal") or {}).get("value") or "")
+            if _is_junk_candidate(img_name.lower(), desc.lower(), cats.lower(), allow_historical=allow_historical):
+                continue
+
+            artist = _strip_html((meta.get("Artist") or {}).get("value") or "")
+            if not artist or len(artist) > 80:
+                artist = "Wikimedia Commons Contributor"
+            artist = re.sub(r"\s*\([^)]{20,}\)", "", artist).strip() or "Wikimedia Commons Contributor"
+
+            dl_url = info.get("thumburl") or info.get("url") or img_url
+            digest = hashlib.sha1(dl_url.encode("utf-8")).hexdigest()[:12]
+            return {
+                "id": f"wiki-{digest}",
+                "digest": digest,
+                "title": f"{page_title} — {img_name}",
+                "description": f"{page_title}. {desc}",
+                "categories": cats,
+                "date_original": date_orig,
+                "download_url": dl_url,
+                "source_url": info.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/File:{urllib.parse.quote(img_name)}",
+                "photographer": artist,
+                "agency": "Wikimedia Commons",
+                "licence": f"{lic} (Wikimedia Commons)" if lic else "CC BY-SA (Wikimedia Commons)",
+                "credit_string": f"Photo: {artist} / Wikimedia Commons ({lic or 'CC BY-SA'})",
+                "width": int(info.get("width") or w),
+                "height": int(info.get("height") or h),
+                "is_wiki_lead": True,
+            }
+    except Exception:
+        return None
+    return None
+
+
+def _search_commons_candidates(
+    query: str,
+    allow_historical: bool = False,
+    timeout: float = 5.5,
+) -> List[Dict[str, Any]]:
     params = urllib.parse.urlencode({
         "action": "query",
         "format": "json",
         "generator": "search",
         "gsrnamespace": "6",
         "gsrsearch": f"{query} filetype:bitmap",
-        "gsrlimit": "12",
+        "gsrlimit": "20",
         "prop": "imageinfo",
         "iiprop": "url|size|mime|extmetadata",
         "iiurlwidth": "1400",
@@ -215,17 +523,13 @@ def _search_commons_candidates(query: str, timeout: float = 5.5) -> List[Dict[st
     for page in sorted_pages:
         title = str(page.get("title") or "")
         title_l = title.lower()
-        if any(tok in title_l for tok in _BAD_FILENAME_TOKENS):
-            continue
-
         infos = page.get("imageinfo") or []
         if not infos:
             continue
         info = infos[0]
         mime = str(info.get("mime") or "").lower()
-        if mime not in ("image/jpeg", "image/webp", "image/png"):
-            continue
-        if mime == "image/png" and ("diagram" in title_l or "map" in title_l or "logo" in title_l):
+        if mime not in ("image/jpeg", "image/webp"):
+            # Skip PNGs on Wikimedia Commons (overwhelmingly maps, charts, diagrams, screenshots)
             continue
 
         w = int(info.get("width") or 0)
@@ -233,13 +537,21 @@ def _search_commons_candidates(query: str, timeout: float = 5.5) -> List[Dict[st
         if w < 900 or h < 600:
             continue
         ratio = w / max(h, 1)
-        if ratio < 0.85 or ratio > 2.4:
+        if ratio < 0.8 or ratio > 2.35:
             continue
 
         meta = info.get("extmetadata") or {}
         lic = _strip_html((meta.get("LicenseShortName") or {}).get("value") or "")
         lic_l = lic.lower()
         if not any(k in lic_l for k in ("cc", "public domain", "pd", "free", "gfdl")):
+            continue
+
+        desc = _strip_html((meta.get("ImageDescription") or {}).get("value") or "")
+        obj_name = _strip_html((meta.get("ObjectName") or {}).get("value") or "")
+        cats = _strip_html((meta.get("Categories") or {}).get("value") or "")
+        date_orig = _strip_html((meta.get("DateTimeOriginal") or {}).get("value") or "")
+
+        if _is_junk_candidate(title_l, f"{obj_name} {desc}".lower(), cats.lower(), allow_historical=allow_historical):
             continue
 
         artist = _strip_html((meta.get("Artist") or {}).get("value") or "")
@@ -255,16 +567,89 @@ def _search_commons_candidates(query: str, timeout: float = 5.5) -> List[Dict[st
         results.append({
             "id": f"wiki-{digest}",
             "digest": digest,
-            "title": title.replace("File:", "").strip(),
+            "title": (obj_name or title.replace("File:", "")).strip(),
+            "description": desc,
+            "categories": cats,
+            "date_original": date_orig,
             "download_url": dl_url,
             "source_url": info.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/{urllib.parse.quote(title)}",
             "photographer": artist,
+            "agency": "Wikimedia Commons",
             "licence": f"{lic} (Wikimedia Commons)" if lic else "CC BY-SA (Wikimedia Commons)",
             "credit_string": f"Photo: {artist} / Wikimedia Commons ({lic or 'CC BY-SA'})",
             "width": w,
             "height": h,
+            "is_wiki_lead": False,
         })
     return results
+
+
+def _search_openverse_candidates(
+    query: str,
+    allow_historical: bool = False,
+    timeout: float = 5.5,
+) -> List[Dict[str, Any]]:
+    """Free ($0) CC-licensed photo fallback via Openverse public API (Flickr + Wikimedia)."""
+    try:
+        params = urllib.parse.urlencode({
+            "q": query,
+            "page_size": "15",
+            "license_type": "commercial",
+            "category": "photograph",
+            "extension": "jpg",
+        })
+        url = f"https://api.openverse.org/v1/images/?{params}"
+        req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT, "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        items = data.get("results") or []
+        results: List[Dict[str, Any]] = []
+        for item in items:
+            dl_url = str(item.get("url") or "")
+            if not dl_url or not dl_url.startswith("http"):
+                continue
+            w = int(item.get("width") or 0)
+            h = int(item.get("height") or 0)
+            if w and h:
+                if w < 850 or h < 550:
+                    continue
+                ratio = w / max(h, 1)
+                if ratio < 0.75 or ratio > 2.35:
+                    continue
+            title = str(item.get("title") or "").strip()
+            tags_list = [str(t.get("name") or "") for t in (item.get("tags") or []) if isinstance(t, dict)]
+            tags_str = " ".join(tags_list)
+            if _is_junk_candidate(title.lower(), tags_str.lower(), "", allow_historical=allow_historical):
+                continue
+
+            creator = str(item.get("creator") or "Openverse Contributor").strip()
+            if len(creator) > 70:
+                creator = creator[:67] + "..."
+            lic = str(item.get("license") or "CC BY").upper()
+            lic_ver = str(item.get("license_version") or "").strip()
+            lic_full = f"CC {lic} {lic_ver}".strip() if not lic.startswith("CC") and lic != "PDM" and lic != "CC0" else f"{lic} {lic_ver}".strip()
+            src_name = str(item.get("source") or "Openverse").capitalize()
+            digest = hashlib.sha1(dl_url.encode("utf-8")).hexdigest()[:12]
+            results.append({
+                "id": f"ov-{digest}",
+                "digest": digest,
+                "title": title or query,
+                "description": tags_str,
+                "categories": tags_str,
+                "date_original": "",
+                "download_url": dl_url,
+                "source_url": str(item.get("foreign_landing_url") or dl_url),
+                "photographer": creator,
+                "agency": f"{src_name} / Openverse",
+                "licence": f"{lic_full} ({src_name})",
+                "credit_string": f"Photo: {creator} / {src_name} ({lic_full})",
+                "width": w or 1200,
+                "height": h or 800,
+                "is_wiki_lead": False,
+            })
+        return results
+    except Exception:
+        return []
 
 
 def find_and_cache_wikimedia_photo(
@@ -276,76 +661,118 @@ def find_and_cache_wikimedia_photo(
     city: str = "",
     summary: str = "",
     exclude_ids: Optional[Sequence[str]] = None,
+    custom_query: str = "",
 ) -> Optional[Dict[str, Any]]:
-    """Find a free CC-licensed Finland photo on Wikimedia Commons and cache it locally."""
+    """Find the most relevant free ($0) CC-licensed Finland photo and cache it locally."""
     excluded = {str(x).strip() for x in (exclude_ids or []) if x}
-    queries = _build_search_queries(
+    allow_historical = bool(re.search(r"\b(history|historical|archive|century|19[0-8]\d|18\d\d|war|independence 1917|heritage)\b", f"{topic} {summary}", re.I))
+
+    queries, headline_kws, det_city = _build_search_queries(
         topic=topic,
         section=section,
         category=category,
         city=city,
         summary=summary,
+        custom_query=custom_query,
     )
-    match = None
-    for q in queries:
+
+    scored_pool: List[Tuple[int, Dict[str, Any], str]] = []
+    seen_digests: Set[str] = set()
+
+    def _add_candidate(cand: Dict[str, Any], q_used: str) -> None:
+        d = cand["digest"]
+        if d in seen_digests:
+            return
+        if cand["id"] in excluded or f"/assets/uploads/wiki_{d}.jpg" in excluded:
+            return
+        seen_digests.add(d)
+        q_kws = [k.lower() for k in _extract_keywords(q_used)]
+        sc = _score_candidate(cand, headline_kws=headline_kws, query_kws=q_kws, det_city=det_city, allow_historical=allow_historical)
+        scored_pool.append((sc, cand, q_used))
+
+    # Tier 1: Wikipedia human-curated lead image for the primary query (great for landmarks, cities, dishes, people)
+    if queries:
+        lead = _search_wikipedia_lead_photo(queries[0], allow_historical=allow_historical)
+        if lead:
+            _add_candidate(lead, queries[0])
+
+    # Tier 2: Relevance-scored Wikimedia Commons search across top queries
+    for idx, q in enumerate(queries[:4]):
         try:
-            candidates = _search_commons_candidates(q, timeout=5.5)
-            for cand in candidates:
-                if cand["id"] in excluded or f"/assets/uploads/wiki_{cand['digest']}.jpg" in excluded:
-                    continue
-                match = cand
-                break
-            if match:
+            cands = _search_commons_candidates(q, allow_historical=allow_historical, timeout=5.5)
+            for c in cands:
+                _add_candidate(c, q)
+            # Stop early if we already have an unmistakable high-relevance match (>= 38)
+            if scored_pool and max(x[0] for x in scored_pool) >= 38 and idx >= 1:
                 break
         except Exception:
             continue
 
-    if not match:
+    # Tier 3: Free Openverse CC photo fallback if Wikimedia didn't yield a strong match
+    best_so_far = max((x[0] for x in scored_pool), default=-999)
+    if best_so_far < 24 and queries:
+        ov_cands = _search_openverse_candidates(queries[0], allow_historical=allow_historical, timeout=5.5)
+        for c in ov_cands:
+            _add_candidate(c, queries[0])
+        if not ov_cands and len(queries) > 1:
+            for c in _search_openverse_candidates(queries[1], allow_historical=allow_historical, timeout=5.5):
+                _add_candidate(c, queries[1])
+
+    if not scored_pool:
         return None
 
-    try:
-        req = urllib.request.Request(match["download_url"], headers={"User-Agent": _USER_AGENT})
-        with urllib.request.urlopen(req, timeout=8.0) as resp:
-            img_bytes = resp.read()
-        if not img_bytes or len(img_bytes) < 12000:
-            return None
+    # Sort descending by relevance score
+    scored_pool.sort(key=lambda item: item[0], reverse=True)
 
-        digest = match["digest"]
-        fname = f"wiki_{digest}.jpg"
-        uploads_dir.mkdir(parents=True, exist_ok=True)
-        dest_path = uploads_dir / fname
-        dest_path.write_bytes(img_bytes)
+    # Try downloading top candidates in order (skipping any corrupt/tiny/unreachable file)
+    for best_score, match, matched_query in scored_pool[:6]:
+        try:
+            req = urllib.request.Request(match["download_url"], headers={"User-Agent": _USER_AGENT})
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
+                img_bytes = resp.read()
+            if not img_bytes or len(img_bytes) < 15000:
+                continue
 
-        if static_uploads_dir and static_uploads_dir.resolve() != uploads_dir.resolve():
-            try:
-                static_uploads_dir.mkdir(parents=True, exist_ok=True)
-                (static_uploads_dir / fname).write_bytes(img_bytes)
-            except Exception:
-                pass
+            digest = match["digest"]
+            fname = f"wiki_{digest}.jpg"
+            uploads_dir.mkdir(parents=True, exist_ok=True)
+            dest_path = uploads_dir / fname
+            dest_path.write_bytes(img_bytes)
 
-        rel_url = f"/assets/uploads/{fname}"
-        clean_topic = (topic or "Finland").strip()
-        size_mb = round(len(img_bytes) / (1024 * 1024), 2)
+            if static_uploads_dir and static_uploads_dir.resolve() != uploads_dir.resolve():
+                try:
+                    static_uploads_dir.mkdir(parents=True, exist_ok=True)
+                    (static_uploads_dir / fname).write_bytes(img_bytes)
+                except Exception:
+                    pass
 
-        return {
-            "id": match["id"],
-            "title": match["title"],
-            "url": rel_url,
-            "download_jpeg": rel_url,
-            "download_png": rel_url,
-            "download_webp": "",
-            "file_size_mb": max(size_mb, 0.1),
-            "resolution": f"{match['width']}×{match['height']}",
-            "quality_score": 94,
-            "photographer": match["photographer"],
-            "agency": "Wikimedia Commons",
-            "source_url": match["source_url"],
-            "licence": match["licence"],
-            "credit_string": match["credit_string"],
-            "alt_text": f"{clean_topic[:110]} — Finland",
-            "caption": clean_topic[:120],
-            "status": "cleared",
-            "data_label": "live_real",
-        }
-    except Exception:
-        return None
+            rel_url = f"/assets/uploads/{fname}"
+            clean_topic = (topic or "Finland").strip()
+            size_mb = round(len(img_bytes) / (1024 * 1024), 2)
+
+            return {
+                "id": match["id"],
+                "title": match["title"],
+                "url": rel_url,
+                "download_jpeg": rel_url,
+                "download_png": rel_url,
+                "download_webp": "",
+                "file_size_mb": max(size_mb, 0.1),
+                "resolution": f"{match['width']}×{match['height']}",
+                "quality_score": min(99, max(78, 70 + best_score)),
+                "relevance_score": best_score,
+                "matched_query": matched_query,
+                "photographer": match["photographer"],
+                "agency": match.get("agency") or "Wikimedia Commons",
+                "source_url": match["source_url"],
+                "licence": match["licence"],
+                "credit_string": match["credit_string"],
+                "alt_text": f"{clean_topic[:110]} — Finland",
+                "caption": clean_topic[:120],
+                "status": "cleared",
+                "data_label": "live_real",
+            }
+        except Exception:
+            continue
+
+    return None
