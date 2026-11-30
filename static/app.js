@@ -9146,6 +9146,20 @@
         ctx.fillStyle = "#94A3B8";
         ctx.fillText("ilovefinland.net", cardX + cardW - cardPad, footY - 4);
       }
+      // v147.0 Crisp 6-Dot Progress Indicator (● ○ ○ ○ ○ ○) at top-center of Carousel slides
+      if ($("chk-carousel-dots")?.checked) {
+        const dotR = 7;
+        const dotGap = 24;
+        const totalW = 5 * dotGap;
+        const startX = (w - totalW) / 2;
+        const dotY = 42;
+        for (let di = 1; di <= 6; di++) {
+          ctx.beginPath();
+          ctx.arc(startX + (di - 1) * dotGap, dotY, di === slideNum ? dotR + 2 : dotR, 0, Math.PI * 2);
+          ctx.fillStyle = di === slideNum ? "#38BDF8" : "rgba(255, 255, 255, 0.35)";
+          ctx.fill();
+        }
+      }
       ctx.restore();
     }
 
@@ -9154,6 +9168,13 @@
       if (!cvs) return;
       const s = carouselSlidesData[activeCarouselSlide];
       if (!s) return;
+      const fMap = {
+        original: "none",
+        crisp: "contrast(1.10) saturate(1.08) brightness(1.03)",
+        warm: "sepia(0.18) saturate(1.20) contrast(1.04)",
+        bw: "grayscale(1) contrast(1.15)",
+      };
+      cvs.style.filter = fMap[(s.photo_filter || "original").toLowerCase()] || "none";
       renderSingleSlideToCanvas(cvs, s, activeCarouselSlide);
     }
 
@@ -9178,7 +9199,110 @@
         btn.classList.add("active");
         const slideNum = parseInt(btn.dataset.slide, 10);
         loadActiveCarouselSlideInputs(slideNum);
+        // Sync Carousel color dots & filter pill for newly selected slide
+        document.querySelectorAll("#d2-pane-text .pro-color-swatches").forEach((group) => {
+          const sel = $(group.dataset.colorFor);
+          const val = (sel?.value || "white").toLowerCase();
+          group.querySelectorAll(".pro-swatch").forEach((sw) => sw.classList.toggle("active", sw.dataset.color === val));
+        });
+        const cf = (carouselSlidesData[slideNum]?.photo_filter || "original").toLowerCase();
+        document.querySelectorAll("#carousel-filter-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.filter === cf));
       });
+    });
+
+    // v147.0 Single Post 1-Click Reset Look + Carousel Pro Tools (Filters, 6-Dot Progress, Move, Copy→Next, Apply BG All)
+    $("btn-d1-reset-look")?.addEventListener("click", () => {
+      if (!currentStaticPost) return;
+      Object.assign(currentStaticPost, {
+        font_family: "sans",
+        text_case: "normal",
+        badge_style: "blue",
+        accent_bar: "none",
+        text_position: "bottom",
+        text_align: "left",
+        text_y_offset: 0,
+        card_darkness: 75,
+        scrim_tint: "navy",
+        logo_pos: "tl",
+        show_credit_stamp: false,
+        photo_filter: "original",
+        photo_brightness: 100,
+        photo_contrast: 100,
+        photo_saturation: 100,
+        photo_blur: 0,
+        photo_flip_h: false,
+        photo_zoom: 100,
+        photo_shift_x: 0,
+        photo_shift_y: 0,
+      });
+      renderStaticPost(currentStaticPost, null);
+      scheduleSocialAutoSave();
+      showToast("Reset to clean ILoveFinland Editorial default.", "info");
+    });
+
+    document.querySelectorAll("#carousel-filter-seg .pro-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#carousel-filter-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        if (carouselSlidesData[activeCarouselSlide]) {
+          carouselSlidesData[activeCarouselSlide].photo_filter = btn.dataset.filter || "original";
+          renderActiveCarouselSlideCanvas();
+        }
+      });
+    });
+
+    $("chk-carousel-dots")?.addEventListener("change", () => {
+      renderActiveCarouselSlideCanvas();
+    });
+
+    const swapCarouselSlides = (fromIdx, toIdx) => {
+      if (toIdx < 1 || toIdx > 6 || fromIdx === toIdx) return;
+      saveActiveCarouselSlideInputs();
+      const tmp = carouselSlidesData[fromIdx];
+      carouselSlidesData[fromIdx] = carouselSlidesData[toIdx];
+      carouselSlidesData[toIdx] = tmp;
+      const targetTab = document.querySelector(`.btn-carousel-tab[data-slide="${toIdx}"]`);
+      if (targetTab) targetTab.click();
+      else loadActiveCarouselSlideInputs(toIdx);
+      showToast(`Moved slide to position ${toIdx}.`, "info");
+    };
+    $("btn-carousel-move-left")?.addEventListener("click", () => swapCarouselSlides(activeCarouselSlide, activeCarouselSlide - 1));
+    $("btn-carousel-move-right")?.addEventListener("click", () => swapCarouselSlides(activeCarouselSlide, activeCarouselSlide + 1));
+
+    $("btn-carousel-copy-next")?.addEventListener("click", () => {
+      const nextIdx = activeCarouselSlide < 6 ? activeCarouselSlide + 1 : 1;
+      saveActiveCarouselSlideInputs();
+      const src = carouselSlidesData[activeCarouselSlide];
+      const dst = carouselSlidesData[nextIdx];
+      if (!src || !dst) return;
+      dst.photoDataUrl = src.photoDataUrl;
+      dst.photo_url = src.photo_url;
+      dst.photoImg = src.photoImg;
+      dst.photo_filter = src.photo_filter || "original";
+      dst.card_style = src.card_style;
+      dst.card_opacity = src.card_opacity;
+      dst.arrow_style = src.arrow_style;
+      dst.font_size = src.font_size;
+      const targetTab = document.querySelector(`.btn-carousel-tab[data-slide="${nextIdx}"]`);
+      if (targetTab) targetTab.click();
+      showToast(`Copied style & background to Slide ${nextIdx}.`, "success");
+    });
+
+    $("btn-carousel-apply-bg-all")?.addEventListener("click", () => {
+      saveActiveCarouselSlideInputs();
+      const src = carouselSlidesData[activeCarouselSlide];
+      if (!src || (!src.photoDataUrl && !src.photoImg)) {
+        showToast("Select a photo or Brand BG on this slide first.", "warning");
+        return;
+      }
+      for (let i = 1; i <= 6; i++) {
+        if (!carouselSlidesData[i]) continue;
+        carouselSlidesData[i].photoDataUrl = src.photoDataUrl;
+        carouselSlidesData[i].photo_url = src.photo_url;
+        carouselSlidesData[i].photoImg = src.photoImg;
+        carouselSlidesData[i].photo_filter = src.photo_filter || "original";
+      }
+      renderActiveCarouselSlideCanvas();
+      showToast("Applied background & filter to all 6 slides.", "success");
     });
 
     // Compress huge phone/camera photos cleanly to <=1600px JPEG (~220KB) so saves & localStorage never fail

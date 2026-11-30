@@ -767,7 +767,7 @@
                         </button>
                       </div>
                       <button type="button" id="btn-apply-effect-all" class="btn btn-primary" style="width:100%;background:#029CD8;color:#fff;font-weight:700;padding:8px;">
-                        🎨 Apply Effect to All Clips
+                        Apply Effect to All Clips
                       </button>
                     </div>
 
@@ -775,21 +775,21 @@
                     <div id="drawer-panel-text" class="drawer-panel hidden">
                       <div class="reel-drawer-section-title">Add Text Overlays</div>
                       <button type="button" id="btn-add-custom-text" class="btn btn-primary" style="width:100%;margin-bottom:14px;background:var(--brand-blue);color:#fff;font-weight:700;">
-                        ➕ Add Custom Text Box
+                        + Add Custom Text Box
                       </button>
 
                       <div class="reel-drawer-section-title">1-Click Editorial Presets</div>
                       <div style="display:flex;flex-direction:column;gap:8px;">
                         <button type="button" class="btn btn-outline btn-preset-text" data-preset="headline_sub" style="text-align:left;color:#fff;border-color:#475569;padding:10px;">
-                          <div style="font-weight:800;font-size:0.85rem;color:#fff;">📰 Headline + Subtitle</div>
+                          <div style="font-weight:700;font-size:0.85rem;color:#fff;">Headline + Subtitle</div>
                           <div style="font-size:0.72rem;color:var(--reel-text-muted);">Navy background banner + Ice Blue accent</div>
                         </button>
                         <button type="button" class="btn btn-outline btn-preset-text" data-preset="scenic_callout" style="text-align:left;color:#fff;border-color:#475569;padding:10px;">
-                          <div style="font-weight:800;font-size:0.85rem;color:#38bdf8;">🏔️ Scenic Location Tag</div>
+                          <div style="font-weight:700;font-size:0.85rem;color:#7DD3FC;">Scenic Location Tag</div>
                           <div style="font-size:0.72rem;color:var(--reel-text-muted);">Minimalist place badge with contrast halo</div>
                         </button>
                         <button type="button" class="btn btn-outline btn-preset-text" data-preset="breaking_news" style="text-align:left;color:#fff;border-color:#475569;padding:10px;">
-                          <div style="font-weight:800;font-size:0.85rem;color:#ef4444;">🚨 Breaking News Hook</div>
+                          <div style="font-weight:700;font-size:0.85rem;color:#F87171;">Breaking News Hook</div>
                           <div style="font-size:0.72rem;color:var(--reel-text-muted);">High-impact red/white opening card</div>
                         </button>
                       </div>
@@ -1816,6 +1816,9 @@
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"></polyline><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path></svg>
                           <span>Redo</span>
                         </button>
+                        <button type="button" id="btn-d1-reset-look" class="pro-icon-btn" title="Reset look & framing to clean ILoveFinland default">
+                          <span>Reset</span>
+                        </button>
                       </div>
                       <span style="font-size:0.66rem;color:#64748B;letter-spacing:0.01em;">Drag photo to frame</span>
                     </div>
@@ -2187,29 +2190,35 @@
                       <button type="button" class="btn-carousel-tab" data-slide="6" style="padding:6px 4px;border-radius:8px;font-size:0.75rem;font-weight:700;cursor:pointer;background:rgba(2,24,48,0.7);color:#94A3B8;border:1px solid rgba(255,255,255,0.12);">6</button>
                     </div>
 
-                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;">
-                      <strong id="carousel-active-slide-title" style="font-size:0.84rem;color:#7DD3FC;font-weight:700;">Slide 1 (Cover)</strong>
-                      <div style="display:flex;align-items:center;gap:6px;">
-                        <button type="button" id="btn-toggle-d2-safezone" class="btn btn-ghost btn-xs" title="Toggle Safe-Zone Guide" style="font-size:0.7rem;padding:3px 7px;">Guides</button>
-                        <span id="carousel-active-slide-badge" class="badge" style="background:#0284c7;color:#fff;font-weight:700;font-size:0.68rem;padding:2px 7px;">1 / 6</span>
+                    <!-- Pro Slide Power Toolbar (Move, Copy → Next, 6-Dot Progress, Guides) -->
+                    <div class="pro-stage-toolbar">
+                      <div class="pro-stage-toolbar-group">
+                        <strong id="carousel-active-slide-title" style="font-size:0.74rem;color:#7DD3FC;font-weight:700;margin-right:4px;">Slide 1</strong>
+                        <span id="carousel-active-slide-badge" class="badge" style="background:#0284c7;color:#fff;font-weight:700;font-size:0.64rem;padding:2px 6px;">1/6</span>
+                      </div>
+                      <div class="pro-stage-toolbar-group">
+                        <button type="button" id="btn-carousel-move-left" class="pro-icon-btn" title="Swap slide left">◀</button>
+                        <button type="button" id="btn-carousel-move-right" class="pro-icon-btn" title="Swap slide right">▶</button>
+                        <button type="button" id="btn-carousel-copy-next" class="pro-icon-btn" title="Copy this slide's style &amp; background to next slide">Copy→Next</button>
+                        <button type="button" id="btn-toggle-d2-safezone" class="pro-icon-btn" title="Toggle Safe-Zone Guide">Guides</button>
                       </div>
                     </div>
 
                     <!-- Carousel Canvas -->
-                    <div class="canvas-safe-zone-wrap" style="position:relative;margin-bottom:12px;">
+                    <div class="canvas-safe-zone-wrap" style="position:relative;margin-bottom:10px;">
                       <div id="d2-safe-zone-overlay" class="canvas-safe-zone-overlay hidden"></div>
                       <div class="pro-snap-guides" aria-hidden="true"></div>
                       <canvas id="carousel-canvas" width="1080" height="1350" style="width:100%;height:auto;aspect-ratio:4/5;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:block;background:#061426;"></canvas>
                     </div>
 
-                    <!-- 2 Clean Export Actions -->
-                    <button type="button" id="btn-download-all-carousel-slides" class="btn-save-photos-direct" style="width:100%;background:linear-gradient(135deg, #003580 0%, #029CD8 100%);color:#fff;font-weight:700;border:none;padding:10px;border-radius:8px;cursor:pointer;box-shadow:0 4px 14px rgba(2,156,216,0.28);">
-                      Download All 6 Slides + Caption (.ZIP)
-                    </button>
-                    <div class="static-dl-row" style="display:flex;gap:6px;margin-top:8px;">
-                      <button type="button" id="btn-save-carousel-slide-photos" class="btn btn-ghost btn-sm" style="flex:1.2;">Save Slide</button>
-                      <button type="button" id="btn-dl-carousel-slide-jpg" class="btn btn-ghost btn-sm" style="flex:1;">JPG</button>
-                      <button type="button" id="btn-dl-carousel-slide-png" class="btn btn-ghost btn-sm" style="flex:1;">PNG</button>
+                    <!-- Compact 1-Row Pro Export Dock -->
+                    <div class="pro-export-bar">
+                      <button type="button" id="btn-download-all-carousel-slides" class="btn-save-photos-direct" style="background:linear-gradient(135deg, #003580 0%, #029CD8 100%);color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;box-shadow:0 4px 14px rgba(2,156,216,0.28);">
+                        All 6 (.ZIP)
+                      </button>
+                      <button type="button" id="btn-save-carousel-slide-photos" class="btn btn-ghost btn-sm">Slide</button>
+                      <button type="button" id="btn-dl-carousel-slide-jpg" class="btn btn-ghost btn-sm">JPG</button>
+                      <button type="button" id="btn-dl-carousel-slide-png" class="btn btn-ghost btn-sm">PNG</button>
                     </div>
                   </div>
                 </div>
@@ -2223,15 +2232,25 @@
 
                   <!-- Tab 1: Headlines & Text -->
                   <div id="d2-pane-text" class="inspector-pane active">
-                    <div class="wp-field-wrap">
-                      <label class="label-sm" for="carousel-edit-badge">Slide Badge</label>
-                      <input type="text" id="carousel-edit-badge" class="wp-input" maxlength="20" placeholder="e.g. NEWS or SLIDE 01" />
+                    <div class="pro-grid-2">
+                      <div class="wp-field-wrap" style="margin:0 !important;">
+                        <label class="label-sm" for="carousel-edit-badge">Slide Badge</label>
+                        <input type="text" id="carousel-edit-badge" class="wp-input" maxlength="20" placeholder="NEWS / SLIDE 01" />
+                      </div>
+                      <div class="wp-field-wrap" style="margin:0 !important;">
+                        <div class="wp-field-label-row"><label class="label-sm" for="carousel-edit-fontsize">Font Size</label><span class="hint-inline" id="carousel-fontsize-val">44px</span></div>
+                        <input type="range" id="carousel-edit-fontsize" min="20" max="52" step="1" value="44" style="width:100%;cursor:pointer;margin-top:8px;" />
+                      </div>
                     </div>
 
                     <div class="wp-field-wrap">
                       <div class="wp-field-label-row">
                         <label class="label-sm" for="carousel-edit-line1">Headline Line 1</label>
-                        <select id="carousel-edit-line1-color" class="wp-input" style="width:auto;padding:2px 8px;font-size:0.74rem;height:auto;font-weight:600;cursor:pointer;background:#061224;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">
+                        <div class="pro-color-swatches" data-color-for="carousel-edit-line1-color">
+                          <button type="button" class="pro-swatch active" data-color="white" title="White" style="background:#FFFFFF;"></button>
+                          <button type="button" class="pro-swatch" data-color="blue" title="Nordic Blue" style="background:#00A3FF;"></button>
+                        </div>
+                        <select id="carousel-edit-line1-color" class="wp-input" style="display:none;">
                           <option value="white" selected>White</option>
                           <option value="blue">Blue</option>
                         </select>
@@ -2242,7 +2261,11 @@
                     <div class="wp-field-wrap">
                       <div class="wp-field-label-row">
                         <label class="label-sm" for="carousel-edit-line2">Headline Line 2</label>
-                        <select id="carousel-edit-line2-color" class="wp-input" style="width:auto;padding:2px 8px;font-size:0.74rem;height:auto;font-weight:600;cursor:pointer;background:#061224;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">
+                        <div class="pro-color-swatches" data-color-for="carousel-edit-line2-color">
+                          <button type="button" class="pro-swatch active" data-color="white" title="White" style="background:#FFFFFF;"></button>
+                          <button type="button" class="pro-swatch" data-color="blue" title="Nordic Blue" style="background:#00A3FF;"></button>
+                        </div>
+                        <select id="carousel-edit-line2-color" class="wp-input" style="display:none;">
                           <option value="white" selected>White</option>
                           <option value="blue">Blue</option>
                         </select>
@@ -2253,7 +2276,11 @@
                     <div class="wp-field-wrap">
                       <div class="wp-field-label-row">
                         <label class="label-sm" for="carousel-edit-line3">Headline Line 3 (Optional)</label>
-                        <select id="carousel-edit-line3-color" class="wp-input" style="width:auto;padding:2px 8px;font-size:0.74rem;height:auto;font-weight:600;cursor:pointer;background:#061224;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">
+                        <div class="pro-color-swatches" data-color-for="carousel-edit-line3-color">
+                          <button type="button" class="pro-swatch" data-color="white" title="White" style="background:#FFFFFF;"></button>
+                          <button type="button" class="pro-swatch active" data-color="blue" title="Nordic Blue" style="background:#00A3FF;"></button>
+                        </div>
+                        <select id="carousel-edit-line3-color" class="wp-input" style="display:none;">
                           <option value="blue" selected>Blue</option>
                           <option value="white">White</option>
                         </select>
@@ -2263,29 +2290,30 @@
 
                     <div class="wp-field-wrap">
                       <div class="wp-field-label-row">
-                        <label class="label-sm" for="carousel-edit-fontsize">Font Size</label>
-                        <span class="hint-inline" id="carousel-fontsize-val">44px</span>
-                      </div>
-                      <input type="range" id="carousel-edit-fontsize" min="20" max="52" step="1" value="44" style="width:100%;cursor:pointer;" />
-                    </div>
-
-                    <div class="wp-field-wrap">
-                      <div class="wp-field-label-row">
                         <label class="label-sm" for="carousel-edit-cta">Footer CTA (Optional)</label>
-                        <select id="carousel-edit-cta-color" class="wp-input" style="width:auto;padding:2px 8px;font-size:0.74rem;height:auto;font-weight:600;cursor:pointer;background:#061224;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">
+                        <div class="pro-color-swatches" data-color-for="carousel-edit-cta-color">
+                          <button type="button" class="pro-swatch" data-color="white" title="White" style="background:#FFFFFF;"></button>
+                          <button type="button" class="pro-swatch active" data-color="blue" title="Nordic Blue" style="background:#00A3FF;"></button>
+                        </div>
+                        <select id="carousel-edit-cta-color" class="wp-input" style="display:none;">
                           <option value="white">White</option>
                           <option value="blue" selected>Blue</option>
                         </select>
                       </div>
                       <input type="text" id="carousel-edit-cta" class="wp-input" placeholder="DISCOVER MORE AT ILOVEFINLAND.NET" />
-                      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
-                        <button type="button" class="btn btn-ghost btn-xs btn-preset-carousel-cta" data-cta="DISCOVER MORE AT ILOVEFINLAND.NET" style="font-size:0.7rem;padding:3px 8px;">+ Discover More</button>
-                        <button type="button" class="btn btn-ghost btn-xs btn-preset-carousel-cta" data-cta="READ FULL STORY • ILOVEFINLAND.NET" style="font-size:0.7rem;padding:3px 8px;">+ Read Story</button>
-                        <button type="button" class="btn btn-ghost btn-xs btn-preset-carousel-cta" data-cta="" style="font-size:0.7rem;padding:3px 8px;">Clear</button>
-                        <button type="button" id="btn-carousel-autofill" class="btn btn-secondary btn-xs" title="Auto-write Slides 1–6 from your WordPress article (Gemini $0)" style="font-size:0.7rem;padding:3px 9px;margin-left:auto;border:1px solid rgba(56,189,248,0.35);color:#7DD3FC;background:rgba(6,18,36,0.85);font-weight:600;">Auto-Fill 6 Slides</button>
-                        <button type="button" id="btn-carousel-autotitlecase" class="btn btn-ghost btn-xs" style="font-size:0.7rem;padding:3px 8px;">Title Case</button>
+                      <div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-ghost btn-xs btn-preset-carousel-cta" data-cta="DISCOVER MORE AT ILOVEFINLAND.NET" style="font-size:0.68rem;padding:2px 7px;">+ Discover</button>
+                        <button type="button" class="btn btn-ghost btn-xs btn-preset-carousel-cta" data-cta="READ FULL STORY • ILOVEFINLAND.NET" style="font-size:0.68rem;padding:2px 7px;">+ Read Story</button>
+                        <button type="button" class="btn btn-ghost btn-xs btn-preset-carousel-cta" data-cta="" style="font-size:0.68rem;padding:2px 7px;">Clear</button>
+                        <button type="button" id="btn-carousel-autofill" class="btn btn-secondary btn-xs" title="Auto-write Slides 1–6 from your WordPress article (Gemini $0)" style="font-size:0.68rem;padding:2px 8px;margin-left:auto;border:1px solid rgba(56,189,248,0.35);color:#7DD3FC;background:rgba(6,18,36,0.85);font-weight:600;">Auto-Fill 6 Slides</button>
+                        <button type="button" id="btn-carousel-autotitlecase" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">Title Case</button>
                       </div>
                     </div>
+
+                    <label style="display:flex;align-items:center;justify-content:space-between;padding:7px 9px;border-radius:8px;background:rgba(6,18,36,0.75);border:1px solid rgba(255,255,255,0.07);font-size:0.72rem;color:#CBD5E1;cursor:pointer;">
+                      <span>Show 6-Dot Progress Indicator (● ○ ○ ○ ○ ○)</span>
+                      <input type="checkbox" id="chk-carousel-dots" checked />
+                    </label>
                   </div>
 
                   <!-- Tab 2: Photo & Style (Merged — Zero Duplicate Controls!) -->
@@ -2314,40 +2342,36 @@
                       </div>
                     </div>
 
-                    <!-- Zoom & Framing -->
-                    <div class="wp-field-wrap" style="background:rgba(6,18,36,0.75);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px;margin-bottom:12px;">
-                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                        <label class="label-sm" style="margin:0;color:#FFFFFF;font-weight:600;">Zoom &amp; Framing</label>
-                        <button type="button" id="btn-carousel-reset-photo-framing" class="btn btn-ghost btn-xs" style="font-size:0.7rem;padding:2px 8px;">Reset</button>
-                      </div>
-                      <div style="margin-bottom:10px;">
-                        <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:#CBD5E1;margin-bottom:4px;">
-                          <span>Zoom</span>
-                          <span id="carousel-photo-zoom-val" style="color:#7DD3FC;font-weight:600;">100%</span>
+                    <!-- Zoom & Framing + Nordic Filters -->
+                    <div class="pro-section-card">
+                      <div class="pro-section-title">
+                        <span>Framing &amp; Filter</span>
+                        <div style="display:flex;gap:6px;">
+                          <button type="button" id="btn-carousel-apply-bg-all" class="btn btn-ghost btn-xs" style="font-size:0.65rem;padding:1px 6px;color:#7DD3FC;">Apply BG All 6</button>
+                          <button type="button" id="btn-carousel-reset-photo-framing" class="btn btn-ghost btn-xs" style="font-size:0.65rem;padding:1px 6px;">Reset</button>
                         </div>
+                      </div>
+                      <div style="margin-bottom:8px;">
+                        <div class="pro-seg-control" id="carousel-filter-seg" style="width:100%;">
+                          <button type="button" class="pro-seg-btn active" data-filter="original">Original</button>
+                          <button type="button" class="pro-seg-btn" data-filter="crisp">Crisp</button>
+                          <button type="button" class="pro-seg-btn" data-filter="warm">Warm</button>
+                          <button type="button" class="pro-seg-btn" data-filter="bw">B&amp;W</button>
+                        </div>
+                      </div>
+                      <div style="margin-bottom:8px;">
+                        <div class="wp-field-label-row"><label class="label-sm" for="carousel-photo-zoom-range">Zoom</label><span id="carousel-photo-zoom-val" style="color:#7DD3FC;font-size:0.7rem;font-weight:600;">100%</span></div>
                         <input type="range" id="carousel-photo-zoom-range" min="100" max="220" step="5" value="100" style="width:100%;cursor:pointer;" />
                       </div>
-                      <div style="margin-bottom:10px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:#CBD5E1;margin-bottom:4px;">
-                          <span>Horizontal</span>
-                          <div style="display:flex;gap:4px;">
-                            <button type="button" id="btn-carousel-photo-pan-left" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">◀</button>
-                            <button type="button" id="btn-carousel-photo-pan-center-x" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">●</button>
-                            <button type="button" id="btn-carousel-photo-pan-right" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">▶</button>
-                          </div>
+                      <div class="pro-grid-2" style="margin-bottom:0;">
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="carousel-photo-shift-x-range">Pan X</label><span style="font-size:0.64rem;color:#64748B;">drag canvas</span></div>
+                          <input type="range" id="carousel-photo-shift-x-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
                         </div>
-                        <input type="range" id="carousel-photo-shift-x-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
-                      </div>
-                      <div>
-                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:#CBD5E1;margin-bottom:4px;">
-                          <span>Vertical</span>
-                          <div style="display:flex;gap:4px;">
-                            <button type="button" id="btn-carousel-photo-pan-top" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">▲</button>
-                            <button type="button" id="btn-carousel-photo-pan-center-y" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">●</button>
-                            <button type="button" id="btn-carousel-photo-pan-bottom" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">▼</button>
-                          </div>
+                        <div>
+                          <div class="wp-field-label-row"><label class="label-sm" for="carousel-photo-shift-y-range">Pan Y</label></div>
+                          <input type="range" id="carousel-photo-shift-y-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
                         </div>
-                        <input type="range" id="carousel-photo-shift-y-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
                       </div>
                     </div>
 
@@ -3420,7 +3444,7 @@
 
   <script src="/reel-player.js?v=55.0"></script>
   <script src="/reel-studio.js?v=146.0"></script>
-  <script src="/app.js?v=146.0"></script>
+  <script src="/app.js?v=147.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>
