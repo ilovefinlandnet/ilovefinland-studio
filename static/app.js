@@ -8868,27 +8868,43 @@ ${content}`;
       copyAllWpData(curVerObj?.article, bundle?.package, $("btn-copy-all-wp-direct"));
     });
 
-    // Push Draft directly to WordPress
-    $("btn-push-wordpress-draft")?.addEventListener("click", async () => {
+    // Shared WordPress Push Handler: Draft OR Publish Live directly to ilovefinland.net
+    const pushArticleToWordPress = async (publishLive, triggerBtn) => {
       if (!currentPackageId) return;
       const curVerNum = selectedVersion || (bundle ? bundle.package.current_version : 1);
       const curVerObj = bundle?.versions?.find((v) => v.version === curVerNum) || bundle?.versions?.[0];
       const hasPhoto = Boolean(curVerObj?.article?.featured_image?.url);
-      if (!hasPhoto) {
+      const headlinePreview = ($("wp-field-headline")?.value || curVerObj?.article?.headline || bundle?.package?.title || "Untitled").trim();
+
+      if (publishLive) {
+        const photoWarn = hasPhoto ? "" : "\n\nNote: This article currently has NO featured photo.";
+        const okLive = confirm(
+          `Publish this article LIVE on ilovefinland.net right now?\n\n"${headlinePreview}"${photoWarn}`
+        );
+        if (!okLive) return;
+      } else if (!hasPhoto) {
         const proceed = confirm(
-          "⚠️ Note: This article has no featured image uploaded.\n\nDo you want to push this draft to WordPress without a featured photo?"
+          "Note: This article has no featured image uploaded.\n\nDo you want to push this draft to WordPress without a featured photo?"
         );
         if (!proceed) return;
       }
-      const btn = $("btn-push-wordpress-draft");
+
+      const btn = triggerBtn || $(publishLive ? "btn-publish-wordpress-live" : "btn-push-wordpress-draft");
       const banner = $("wp-verification-banner");
-      const orig = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = "<span>Pushing to WordPress…</span>";
+      const orig = btn ? btn.innerHTML : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = publishLive ? "<span>Publishing Live…</span>" : "<span>Pushing Draft…</span>";
+      }
       try {
         const res = await api("/api/package/publish-wordpress-draft", {
           method: "POST",
-          body: JSON.stringify({ package_id: currentPackageId, version: curVerNum }),
+          body: JSON.stringify({
+            package_id: currentPackageId,
+            version: curVerNum,
+            publish_live: Boolean(publishLive),
+            status: publishLive ? "publish" : "draft",
+          }),
         });
         if (banner) {
           banner.classList.remove("hidden");
@@ -8902,21 +8918,21 @@ ${content}`;
 
             if (bundle && bundle.package) {
               bundle.package.wordpress_post_id = res.post_id;
-              bundle.package.wordpress_post_url = res.preview_url;
+              bundle.package.wordpress_post_url = res.live_url || res.preview_url;
             }
 
             if (res.simulated) {
               banner.innerHTML = `
                 <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;">
                   <div>
-                    <div style="font-size:0.95rem;font-weight:700;color:#86efac;">✓ Draft Formatted & Saved to WordPress Outbox (Post #${res.post_id})</div>
+                    <div style="font-size:0.95rem;font-weight:700;color:#86efac;">✓ Draft Formatted &amp; Saved to WordPress Outbox (Post #${res.post_id})</div>
                     <div style="font-size:0.8rem;color:#bbf7d0;margin-top:4px;line-height:1.4;">
                       ${escapeHtml(res.notice || res.message || "Saved in Studio Outbox ready for publishing.")}
                     </div>
                   </div>
                   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                     <button type="button" id="btn-copy-all-wp-banner" class="btn btn-sm" style="background:#16a34a;color:#ffffff;font-weight:600;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;">
-                      📋 Copy All Fields for WP
+                      Copy All Fields for WP
                     </button>
                     <a href="${res.edit_url}" target="_blank" style="background:#003882;color:#ffffff;text-decoration:none;font-weight:600;border-radius:6px;padding:6px 12px;font-size:0.85rem;display:inline-block;">
                       Open WP Admin →
@@ -8927,13 +8943,30 @@ ${content}`;
               $("btn-copy-all-wp-banner")?.addEventListener("click", () => {
                 copyAllWpData(curVerObj?.article, bundle?.package, $("btn-copy-all-wp-banner"));
               });
+            } else if (res.publish_status === "publish" || publishLive) {
+              const liveHref = res.live_url || res.preview_url || res.edit_url;
+              banner.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+                  <div>
+                    <strong style="color:#86efac;">✓ Published LIVE on ilovefinland.net!</strong> Post ID: #${res.post_id}.
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <a href="${liveHref}" target="_blank" rel="noopener" style="background:#059669;color:#ffffff;text-decoration:none;font-weight:700;border-radius:6px;padding:6px 12px;font-size:0.85rem;">
+                      View Live Article →
+                    </a>
+                    <a href="${res.edit_url}" target="_blank" rel="noopener" style="background:#003882;color:#ffffff;text-decoration:none;font-weight:600;border-radius:6px;padding:6px 12px;font-size:0.85rem;">
+                      Edit in WP Admin
+                    </a>
+                  </div>
+                </div>
+              `;
             } else {
               banner.innerHTML = `
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
                   <div>
-                    <strong style="color:#86efac;">✓ Draft Published to WordPress!</strong> Post ID: #${res.post_id}.
+                    <strong style="color:#86efac;">✓ Draft Saved to WordPress!</strong> Post ID: #${res.post_id}.
                   </div>
-                  <a href="${res.edit_url}" target="_blank" style="background:#003882;color:#ffffff;text-decoration:none;font-weight:600;border-radius:6px;padding:6px 12px;font-size:0.85rem;">
+                  <a href="${res.edit_url}" target="_blank" rel="noopener" style="background:#003882;color:#ffffff;text-decoration:none;font-weight:600;border-radius:6px;padding:6px 12px;font-size:0.85rem;">
                     Open Post in WP Admin →
                   </a>
                 </div>
@@ -9017,9 +9050,19 @@ ${content}`;
           });
         }
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = orig;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+        }
       }
+    };
+
+    $("btn-push-wordpress-draft")?.addEventListener("click", () => {
+      pushArticleToWordPress(false, $("btn-push-wordpress-draft"));
+    });
+
+    $("btn-publish-wordpress-live")?.addEventListener("click", () => {
+      pushArticleToWordPress(true, $("btn-publish-wordpress-live"));
     });
 
     // Bridge: Open current article in dedicated Reel Editor
@@ -9625,6 +9668,10 @@ ${content}`;
 
       $("btn-quick-push-art")?.addEventListener("click", () => {
         $("btn-push-wordpress-draft")?.click();
+      });
+
+      $("btn-quick-publish-live")?.addEventListener("click", () => {
+        $("btn-publish-wordpress-live")?.click();
       });
 
       $("btn-quick-copy-wp")?.addEventListener("click", () => {

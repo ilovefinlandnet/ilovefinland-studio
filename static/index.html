@@ -1339,9 +1339,13 @@
                     <svg class="lucide" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                     <span>Copy WP</span>
                   </button>
-                  <button type="button" id="btn-push-wordpress-draft" class="btn btn-primary btn-sm" title="Push Draft directly to WordPress (ilovefinland.net)" style="background:linear-gradient(135deg,#003580 0%,#029CD8 100%);color:#ffffff;border:none;font-weight:700;">
+                  <button type="button" id="btn-push-wordpress-draft" class="btn btn-secondary btn-sm" title="Save Draft to WordPress (ilovefinland.net)" style="border:1px solid rgba(56,189,248,0.35);color:#7DD3FC;background:rgba(6,18,36,0.85);font-weight:600;">
                     <svg class="lucide" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                    <span>Push to WordPress</span>
+                    <span>Push Draft</span>
+                  </button>
+                  <button type="button" id="btn-publish-wordpress-live" class="btn btn-primary btn-sm" title="Publish directly LIVE to ilovefinland.net" style="background:linear-gradient(135deg,#047857 0%,#059669 100%);color:#ffffff;border:none;font-weight:700;">
+                    <svg class="lucide" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                    <span>Publish Live</span>
                   </button>
                   <button id="btn-approve-article" class="btn btn-approve">
                     <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
@@ -1681,7 +1685,8 @@
               <!-- Floating Mobile Quick Action Bar -->
               <div id="article-mobile-quickbar" class="article-mobile-quickbar">
                 <button type="button" id="btn-quick-save-art" class="btn-quick-pill" title="Save changes"><span>Save</span></button>
-                <button type="button" id="btn-quick-push-art" class="btn-quick-pill primary" title="Push Draft to WordPress"><span>Push WP</span></button>
+                <button type="button" id="btn-quick-push-art" class="btn-quick-pill ghost" title="Save Draft to WordPress"><span>Draft WP</span></button>
+                <button type="button" id="btn-quick-publish-live" class="btn-quick-pill primary" title="Publish directly LIVE to ilovefinland.net" style="background:linear-gradient(135deg,#047857 0%,#059669 100%);border:none;"><span>Publish Live</span></button>
                 <button type="button" id="btn-quick-copy-wp" class="btn-quick-pill ghost" title="Copy All WordPress Fields"><span>Copy</span></button>
                 <button type="button" id="btn-quick-jump-top" class="btn-quick-pill ghost" title="Scroll to top"><span>Top</span></button>
               </div>
@@ -3172,7 +3177,7 @@
 
   <script src="/reel-player.js?v=55.0"></script>
   <script src="/reel-studio.js?v=135.0"></script>
-  <script src="/app.js?v=138.0"></script>
+  <script src="/app.js?v=140.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "139.0",
+                    "app_version": "140.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -1694,11 +1694,14 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 "uncategorized": 1,
             }
 
+            publish_live = bool(body.get("publish_live")) or str(body.get("status", "")).lower().strip() == "publish"
+            wp_status = "publish" if publish_live else "draft"
+
             post_payload = {
                 "title": headline,
                 "content": content,
                 "excerpt": excerpt,
-                "status": "draft",
+                "status": wp_status,
             }
 
             # 1. Section Taxonomy (ilf_section)
@@ -2005,10 +2008,16 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     self._send_json({
                         "success": True,
                         "simulated": False,
-                        "message": f"Successfully published draft to WordPress (Post #{post_id})",
+                        "publish_status": wp_status,
+                        "message": (
+                            f"Successfully published LIVE to ilovefinland.net (Post #{post_id})"
+                            if publish_live
+                            else f"Successfully saved draft to WordPress (Post #{post_id})"
+                        ),
                         "post_id": post_id,
                         "edit_url": f"{wp_base}/wp-admin/post.php?post={post_id}&action=edit",
                         "preview_url": post_link,
+                        "live_url": post_link,
                     })
             except urllib.error.HTTPError as http_err:
                 err_body = http_err.read().decode("utf-8", errors="ignore")

@@ -3492,6 +3492,27 @@ def create_assignment(
         article["image_credit"] = article["featured_image"]["credit_string"]
         article["image_caption"] = article["featured_image"]["caption"]
         article["image_alt_text"] = article["featured_image"]["alt_text"]
+    elif not (article.get("featured_image") or {}).get("url"):
+        # Auto-find a free ($0) CC-licensed Finland photo from Wikimedia Commons when user leaves photo blank
+        try:
+            import wikimedia_photo_finder
+            uploads_dir = resolve_uploads_dir()
+            static_uploads = Path(__file__).parent / "static" / "assets" / "uploads"
+            auto_photo = wikimedia_photo_finder.find_and_cache_wikimedia_photo(
+                topic=topic.strip(),
+                uploads_dir=uploads_dir,
+                static_uploads_dir=static_uploads,
+                section=article.get("section") or section or "",
+                category=article.get("category") or category or "",
+                city=article.get("city_location") or "",
+            )
+            if auto_photo and auto_photo.get("url"):
+                article["featured_image"] = auto_photo
+                article["image_credit"] = auto_photo["credit_string"]
+                article["image_caption"] = auto_photo["caption"]
+                article["image_alt_text"] = auto_photo["alt_text"]
+        except Exception as _wiki_err:
+            logger.debug("Auto Wikimedia photo lookup skipped: %s", _wiki_err)
 
     # If user provided an additional photo, use it as the secondary article image
     if custom_additional_photo and custom_additional_photo.get("url"):
