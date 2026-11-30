@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "143.0",
+                    "app_version": "144.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -2684,6 +2684,97 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     topic=str(body.get("topic") or "ILoveFinland").strip(),
                 )
                 self._send_json({"ok": True, "url": bg["url"], "style_id": bg["style_id"], "style_name": bg["style_name"]})
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/package/autofill-carousel":
+            pkg_id = int(body.get("package_id", 0))
+            try:
+                cur_bundle = get_package_bundle(pkg_id, db_path=db_path)
+                if not cur_bundle:
+                    self._send_json({"error": f"Package {pkg_id} not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                cur_v = int(body.get("version") or cur_bundle["package"].get("current_version") or 1)
+                ver_obj = next((v for v in cur_bundle.get("versions", []) if v.get("version") == cur_v), cur_bundle.get("versions", [])[-1])
+                art = ver_obj.get("article") or {}
+                headline = (art.get("headline") or cur_bundle["package"].get("title") or "Finland Update").strip()
+                summary = (art.get("short_description") or "").strip()
+                section_badge = (art.get("section") or "FINLAND").upper()[:16]
+                raw_body = re.sub(r"<[^>]+>", " ", str(art.get("body_html") or ""))
+                paras = [p.strip() for p in (art.get("body_paragraphs") or raw_body.split(". ")) if len(p.strip()) > 25]
+
+                slides = []
+                # Try Gemini Free Tier first for punchy editorial slides; fall back cleanly to smart sentence extraction
+                try:
+                    import gemini_service
+                    prompt = (
+                        "Convert this Finland news/guide article into a punchy 6-slide Instagram carousel JSON array. "
+                        "Return ONLY valid JSON: an array of exactly 6 objects, each with keys: "
+                        "badge (short uppercase 1-2 words), line1 (3-5 words), line2 (3-6 words), line3 (optional 0-4 words), cta (short optional). "
+                        "Slide 1: scroll-stopping hook. Slides 2-5: key facts/takeaways. Slide 6: Read full story at ILoveFinland.net.\n\n"
+                        f"HEADLINE: {headline}\nSUMMARY: {summary}\nBODY: {' '.join(paras[:6])[:1600]}"
+                    )
+                    g_res = gemini_service.generate_text(prompt, temperature=0.4, max_output_tokens=700)
+                    raw_txt = (g_res or "").strip()
+                    m = re.search(r"\[.*\]", raw_txt, re.S)
+                    if m:
+                        parsed = json.loads(m.group(0))
+                        if isinstance(parsed, list) and len(parsed) >= 6:
+                            for idx, item in enumerate(parsed[:6], start=1):
+                                slides.append({
+                                    "slide_number": idx,
+                                    "badge_text": str(item.get("badge") or (section_badge if idx == 1 else f"POINT 0{idx-1}")).upper()[:18],
+                                    "headline_line1": str(item.get("line1") or "").strip(),
+                                    "headline_line2": str(item.get("line2") or "").strip(),
+                                    "headline_line3": str(item.get("line3") or "").strip(),
+                                    "cta_text": str(item.get("cta") or ("READ FULL GUIDE • ILOVEFINLAND.NET" if idx == 6 else "")).strip(),
+                                })
+                except Exception:
+                    slides = []
+
+                if len(slides) < 6:
+                    # Smart zero-fail deterministic fallback from article headline + summary + paragraphs
+                    def _split_lines(txt: str):
+                        words = re.sub(r"\s+", " ", txt).strip().split(" ")[:12]
+                        if len(words) <= 4:
+                            return " ".join(words), "", ""
+                        if len(words) <= 8:
+                            mid = len(words) // 2
+                            return " ".join(words[:mid]), " ".join(words[mid:]), ""
+                        return " ".join(words[:4]), " ".join(words[4:8]), " ".join(words[8:12])
+
+                    l1, l2, l3 = _split_lines(headline)
+                    slides = [{
+                        "slide_number": 1,
+                        "badge_text": section_badge,
+                        "headline_line1": l1,
+                        "headline_line2": l2,
+                        "headline_line3": l3,
+                        "cta_text": "SWIPE FOR DETAILS",
+                    }]
+                    pool = ([summary] if summary else []) + paras
+                    for idx in range(2, 6):
+                        src_txt = pool[idx - 2] if (idx - 2) < len(pool) else headline
+                        s1, s2, s3 = _split_lines(src_txt)
+                        slides.append({
+                            "slide_number": idx,
+                            "badge_text": f"KEY FACT 0{idx - 1}",
+                            "headline_line1": s1,
+                            "headline_line2": s2,
+                            "headline_line3": s3,
+                            "cta_text": "",
+                        })
+                    slides.append({
+                        "slide_number": 6,
+                        "badge_text": "ILOVEFINLAND",
+                        "headline_line1": "Read the Full Story",
+                        "headline_line2": "on ILoveFinland.net",
+                        "headline_line3": "Save & Share",
+                        "cta_text": "DISCOVER MORE AT ILOVEFINLAND.NET",
+                    })
+
+                self._send_json({"ok": True, "slides": slides})
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
             return

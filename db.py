@@ -3901,6 +3901,12 @@ def adjust_static_post(
                 ig_post["card_darkness"] = max(0, min(100, int(adjustments["card_darkness"])))
             except (ValueError, TypeError):
                 pass
+        if "photo_filter" in adjustments:
+            pf = str(adjustments["photo_filter"]).strip().lower()
+            if pf in ("original", "crisp", "warm", "bw"):
+                ig_post["photo_filter"] = pf
+        if "location_date_stamp" in adjustments:
+            ig_post["location_date_stamp"] = str(adjustments["location_date_stamp"]).strip()[:60]
 
         now = utc_now_iso()
         new_ver = cur_ver + 1

@@ -1027,8 +1027,19 @@
 
                   <!-- Tab 2: Stage Guides & Export Specs (Merged cleanly) -->
                   <div id="reel-pane-stage" class="inspector-pane" style="padding:12px;overflow-y:auto;flex:1;">
-                    <div style="font-size:0.72rem;font-weight:700;color:#38BDF8;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Stage &amp; Branding</div>
+                    <div style="font-size:0.72rem;font-weight:700;color:#7DD3FC;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Stage &amp; Pro Tools</div>
                     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+                      <button type="button" id="btn-reel-autopilot" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;background:linear-gradient(135deg,#003580 0%,#029CD8 100%);border:none;color:#fff;font-weight:600;font-size:0.76rem;">
+                        Auto-Build 15s Narrated Reel ($0)
+                      </button>
+                      <button type="button" id="btn-reel-export-cover" class="btn btn-secondary btn-sm" style="width:100%;justify-content:space-between;display:flex;font-size:0.76rem;border:1px solid rgba(56,189,248,0.28);color:#E2E8F0;background:rgba(6,18,36,0.85);">
+                        <span>Export Cover Frame (JPG)</span>
+                        <span style="color:#7DD3FC;">9:16</span>
+                      </button>
+                      <button type="button" id="btn-reel-safezone-toggle" class="btn btn-ghost btn-sm" style="width:100%;justify-content:space-between;display:flex;font-size:0.76rem;">
+                        <span>IG / TikTok Safe-Zone Guides</span>
+                        <span id="reel-safezone-state" style="color:#94A3B8;">OFF</span>
+                      </button>
                       <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('tab-drawer-logo')?.click()" style="width:100%;justify-content:space-between;display:flex;font-size:0.76rem;">
                         <span>ILoveFinland Watermark</span>
                         <span style="color:#94A3B8;">Edit →</span>
@@ -1768,8 +1779,8 @@
                     <!-- Format Switcher + Safe-Zone Guide -->
                     <div class="social-format-tabs" role="tablist" style="background:rgba(2,14,28,0.7);padding:4px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);display:flex;gap:4px;align-items:center;margin-bottom:10px;">
                       <button type="button" class="social-tab-btn active" data-format-target="format-view-feed" id="tab-btn-format-feed" style="flex:1;font-size:0.73rem;padding:6px 6px;text-align:center;">Feed 4:5</button>
+                      <button type="button" class="social-tab-btn" data-format-target="format-view-crop" id="tab-btn-format-crop" style="flex:1;font-size:0.73rem;padding:6px 6px;text-align:center;">Story 9:16</button>
                       <button type="button" class="social-tab-btn" data-format-target="format-view-fb" id="tab-btn-format-fb" style="flex:1;font-size:0.73rem;padding:6px 6px;text-align:center;">Facebook</button>
-                      <button type="button" class="social-tab-btn" data-format-target="format-view-crop" id="tab-btn-format-crop" style="flex:1;font-size:0.73rem;padding:6px 6px;text-align:center;">Grid 3:4</button>
                       <button type="button" id="btn-toggle-d1-safezone" class="btn btn-ghost btn-xs" title="Toggle Safe-Zone Guide Overlay" style="font-size:0.7rem;padding:5px 8px;white-space:nowrap;">Guides</button>
                     </div>
 
@@ -1803,7 +1814,7 @@
                         <canvas id="static-fb-canvas" width="1200" height="630" style="width:100%;height:auto;aspect-ratio:1200/630;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:block;background:#0A192F;"></canvas>
                       </div>
                       <div class="static-canvas-col format-col" id="format-view-crop">
-                        <canvas id="static-crop-canvas" width="1012" height="1350" style="width:100%;height:auto;aspect-ratio:3/4;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:block;background:#0A192F;"></canvas>
+                        <canvas id="static-crop-canvas" width="1080" height="1920" style="width:100%;max-height:540px;object-fit:contain;height:auto;aspect-ratio:9/16;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:block;margin:0 auto;background:#0A192F;"></canvas>
                       </div>
                     </div>
 
@@ -1890,7 +1901,13 @@
                           <option value="red">Breaking Red</option>
                         </select>
                       </div>
-                      <input type="text" id="static-edit-line3" class="wp-input" placeholder="Optional 3rd line" />
+                      <input type="text" id="static-edit-line3" class="wp-input" placeholder="Optional 3rd line — tip: wrap *word* to highlight" />
+                    </div>
+
+                    <!-- Optional Location · Date Stamp (e.g. Helsinki · 30 Nov 2026) -->
+                    <div class="wp-field-wrap" style="margin-bottom:10px;">
+                      <label class="label-sm" for="static-edit-stamp">Location &amp; Date Stamp (Optional)</label>
+                      <input type="text" id="static-edit-stamp" class="wp-input" maxlength="60" placeholder="e.g. Helsinki · 30 Nov 2026" />
                     </div>
 
                     <!-- Pro Freehand Layout: Position, Alignment, Font Size & Scrim Darkness -->
@@ -1952,10 +1969,7 @@
                       <div class="wp-field-wrap">
                         <div class="wp-field-label-row">
                           <label class="label-sm" for="static-edit-caption">Post Caption</label>
-                          <div style="display:flex;gap:6px;align-items:center;">
-                            <button type="button" id="btn-copy-static-caption" class="btn-copy-field" data-copy-target="static-edit-caption">Copy</button>
-                            <button type="button" id="btn-copy-caption-and-tags" class="btn-copy-field" title="Copy Caption + Hashtags together for Instagram/Facebook" style="color:#7DD3FC;border-color:rgba(56,189,248,0.32);">Copy All</button>
-                          </div>
+                          <button type="button" id="btn-copy-caption-and-tags" class="btn-copy-field" title="Copy Caption + Hashtags together for Instagram/Facebook" style="color:#7DD3FC;border-color:rgba(56,189,248,0.32);">Copy Caption + Tags</button>
                         </div>
                         <textarea id="static-edit-caption" class="wp-textarea" rows="5" style="line-height:1.5;font-size:0.86rem;"></textarea>
                       </div>
@@ -1963,7 +1977,6 @@
                       <div class="wp-field-wrap">
                         <div class="wp-field-label-row">
                           <label class="label-sm" for="static-edit-hashtags">Hashtags (<span id="static-hashtag-count">0</span>/5)</label>
-                          <button type="button" id="btn-copy-static-hashtags" class="btn-copy-field" data-copy-target="static-edit-hashtags">Copy</button>
                         </div>
                         <input type="text" id="static-edit-hashtags" class="wp-input" />
                         <div id="static-hashtags-pills" class="hashtag-list" style="margin-top:6px;"></div>
@@ -2014,24 +2027,25 @@
                         <input type="range" id="photo-zoom-range" min="100" max="220" step="5" value="100" style="width:100%;cursor:pointer;" />
                       </div>
                       <div style="margin-bottom:12px;">
+                        <label class="label-sm" style="margin-bottom:6px;display:block;">Nordic Photo Filter</label>
+                        <div class="pro-seg-control" id="static-filter-seg" style="width:100%;">
+                          <button type="button" class="pro-seg-btn active" data-filter="original">Original</button>
+                          <button type="button" class="pro-seg-btn" data-filter="crisp">Crisp</button>
+                          <button type="button" class="pro-seg-btn" data-filter="warm">Warm</button>
+                          <button type="button" class="pro-seg-btn" data-filter="bw">B&amp;W</button>
+                        </div>
+                      </div>
+                      <div style="margin-bottom:12px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:#CBD5E1;margin-bottom:4px;">
-                          <span>Horizontal</span>
-                          <div style="display:flex;gap:4px;">
-                            <button type="button" id="btn-photo-pan-left" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">◀</button>
-                            <button type="button" id="btn-photo-pan-center-x" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">●</button>
-                            <button type="button" id="btn-photo-pan-right" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">▶</button>
-                          </div>
+                          <span>Horizontal Pan</span>
+                          <span style="font-size:0.68rem;color:#64748B;">or drag canvas</span>
                         </div>
                         <input type="range" id="photo-shift-x-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
                       </div>
                       <div>
                         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:#CBD5E1;margin-bottom:4px;">
-                          <span>Vertical</span>
-                          <div style="display:flex;gap:4px;">
-                            <button type="button" id="btn-photo-pan-top" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">▲</button>
-                            <button type="button" id="btn-photo-pan-center-y" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">●</button>
-                            <button type="button" id="btn-photo-pan-bottom" class="btn btn-ghost btn-xs" style="font-size:0.68rem;padding:2px 7px;">▼</button>
-                          </div>
+                          <span>Vertical Pan</span>
+                          <span style="font-size:0.68rem;color:#64748B;">or drag canvas</span>
                         </div>
                         <input type="range" id="photo-shift-y-range" min="-100" max="100" step="5" value="0" style="width:100%;cursor:pointer;" />
                       </div>
@@ -2156,7 +2170,8 @@
                         <button type="button" class="btn btn-ghost btn-xs btn-preset-carousel-cta" data-cta="DISCOVER MORE AT ILOVEFINLAND.NET" style="font-size:0.7rem;padding:3px 8px;">+ Discover More</button>
                         <button type="button" class="btn btn-ghost btn-xs btn-preset-carousel-cta" data-cta="READ FULL STORY • ILOVEFINLAND.NET" style="font-size:0.7rem;padding:3px 8px;">+ Read Story</button>
                         <button type="button" class="btn btn-ghost btn-xs btn-preset-carousel-cta" data-cta="" style="font-size:0.7rem;padding:3px 8px;">Clear</button>
-                        <button type="button" id="btn-carousel-autotitlecase" class="btn btn-ghost btn-xs" style="font-size:0.7rem;padding:3px 8px;margin-left:auto;">Title Case</button>
+                        <button type="button" id="btn-carousel-autofill" class="btn btn-secondary btn-xs" title="Auto-write Slides 1–6 from your WordPress article (Gemini $0)" style="font-size:0.7rem;padding:3px 9px;margin-left:auto;border:1px solid rgba(56,189,248,0.35);color:#7DD3FC;background:rgba(6,18,36,0.85);font-weight:600;">Auto-Fill 6 Slides</button>
+                        <button type="button" id="btn-carousel-autotitlecase" class="btn btn-ghost btn-xs" style="font-size:0.7rem;padding:3px 8px;">Title Case</button>
                       </div>
                     </div>
                   </div>
@@ -3292,8 +3307,8 @@
   </div>
 
   <script src="/reel-player.js?v=55.0"></script>
-  <script src="/reel-studio.js?v=143.0"></script>
-  <script src="/app.js?v=143.0"></script>
+  <script src="/reel-studio.js?v=144.0"></script>
+  <script src="/app.js?v=144.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

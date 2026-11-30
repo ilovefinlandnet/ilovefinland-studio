@@ -571,6 +571,84 @@
         }
       });
 
+      // v144.0 Export Current Reel Frame as 9:16 Cover JPG
+      document.getElementById("btn-reel-export-cover")?.addEventListener("click", () => {
+        const canvas = document.getElementById("reel-preview-canvas") || document.querySelector("#reel-editor canvas");
+        if (!canvas) {
+          this.notify("No preview frame ready to export.", "warning");
+          return;
+        }
+        try {
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = `ilovefinland-reel-cover-${Date.now()}.jpg`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          this.notify("Cover frame JPG downloaded.", "success");
+        } catch (err) {
+          this.notify(`Cover export failed: ${err.message}`, "error");
+        }
+      });
+
+      // v144.0 IG / TikTok Safe-Zone Overlay Toggle
+      document.getElementById("btn-reel-safezone-toggle")?.addEventListener("click", () => {
+        const stage = document.getElementById("reel-preview-canvas")?.parentElement || document.querySelector(".reel-canvas-wrap");
+        if (!stage) return;
+        let guide = document.getElementById("reel-ig-safezone-guide");
+        const stateEl = document.getElementById("reel-safezone-state");
+        if (!guide) {
+          stage.style.position = "relative";
+          guide = document.createElement("div");
+          guide.id = "reel-ig-safezone-guide";
+          guide.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:12;border-radius:12px;overflow:hidden;";
+          guide.innerHTML = `
+            <div style="position:absolute;right:8px;bottom:18%;width:44px;height:36%;border:1px dashed rgba(248,113,113,0.75);background:rgba(248,113,113,0.08);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#FCA5A5;writing-mode:vertical-rl;">IG/TT Icons</div>
+            <div style="position:absolute;left:8px;right:8px;bottom:8px;height:15%;border:1px dashed rgba(56,189,248,0.75);background:rgba(56,189,248,0.08);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#7DD3FC;font-weight:600;">Caption &amp; Audio Bar Area</div>
+          `;
+          stage.appendChild(guide);
+          if (stateEl) { stateEl.textContent = "ON"; stateEl.style.color = "#38BDF8"; }
+        } else {
+          const isHidden = guide.classList.toggle("hidden");
+          if (stateEl) {
+            stateEl.textContent = isHidden ? "OFF" : "ON";
+            stateEl.style.color = isHidden ? "#94A3B8" : "#38BDF8";
+          }
+        }
+      });
+
+      // v144.0 1-Click Auto-Build 15s Narrated Reel ($0)
+      document.getElementById("btn-reel-autopilot")?.addEventListener("click", async () => {
+        if (!this.project) return;
+        const btn = document.getElementById("btn-reel-autopilot");
+        const origText = btn ? btn.textContent : "";
+        if (btn) { btn.disabled = true; btn.textContent = "Building 15s Reel…"; }
+        try {
+          // 1. Ensure at least one Brand BG outro slide exists
+          if (!this.project.clips || this.project.clips.length < 2) {
+            document.getElementById("btn-reel-add-brand-bg")?.click();
+            await new Promise((r) => setTimeout(r, 700));
+          }
+          // 2. Ensure Auto-Captions is checked and trigger free AI Voiceover
+          const capChk = document.getElementById("chk-reel-auto-captions");
+          if (capChk) capChk.checked = true;
+          const scriptEl = document.getElementById("reel-ai-vo-script");
+          if (scriptEl && !scriptEl.value.trim()) {
+            const titleTxt = String(this.project.title || "Finland News Update").trim();
+            scriptEl.value = `${titleTxt}. Here is what you need to know today in Finland. Read the full story now on ILoveFinland dot net.`;
+          }
+          document.getElementById("btn-reel-generate-vo")?.click();
+          this.notify("Auto-building 15s narrated Reel with synced captions…", "info");
+        } catch (err) {
+          this.notify(`Autopilot error: ${err.message}`, "error");
+        } finally {
+          setTimeout(() => {
+            if (btn) { btn.disabled = false; btn.textContent = origText || "Auto-Build 15s Narrated Reel ($0)"; }
+          }, 1500);
+        }
+      });
+
       // Logo properties
       document.getElementById("chk-logo-visible")?.addEventListener("change", (e) => {
         if (this.currentProject) {
