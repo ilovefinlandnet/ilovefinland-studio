@@ -1518,9 +1518,21 @@
     if ($("static-edit-line3")) $("static-edit-line3").value = ig.headline_line3 || "";
     if ($("static-edit-cta")) $("static-edit-cta").value = ig.cta_text != null ? ig.cta_text : (ig.website_cta || "DISCOVER MORE AT ILOVEFINLAND.NET");
     if ($("static-edit-cta-color")) $("static-edit-cta-color").value = (ig.cta_color || "white").toLowerCase() === "blue" ? "blue" : "white";
-    if ($("static-edit-line1-color")) $("static-edit-line1-color").value = (ig.line1_color || "white").toLowerCase() === "blue" ? "blue" : "white";
-    if ($("static-edit-line2-color")) $("static-edit-line2-color").value = (ig.line2_color || "white").toLowerCase() === "blue" ? "blue" : "white";
-    if ($("static-edit-line3-color")) $("static-edit-line3-color").value = (ig.line3_color || "blue").toLowerCase() === "white" ? "white" : "blue";
+    if ($("static-edit-line1-color")) $("static-edit-line1-color").value = (ig.line1_color || "white").toLowerCase();
+    if ($("static-edit-line2-color")) $("static-edit-line2-color").value = (ig.line2_color || "white").toLowerCase();
+    if ($("static-edit-line3-color")) $("static-edit-line3-color").value = (ig.line3_color || "blue").toLowerCase();
+    document.querySelectorAll(".pro-color-swatches").forEach((group) => {
+      const sel = $(group.dataset.colorFor);
+      const val = (sel?.value || "white").toLowerCase();
+      group.querySelectorAll(".pro-swatch").forEach((sw) => sw.classList.toggle("active", sw.dataset.color === val));
+    });
+    const curPos = (ig.text_position || "bottom").toLowerCase();
+    document.querySelectorAll("#static-pos-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.pos === curPos));
+    const curAlign = (ig.text_align || "left").toLowerCase();
+    document.querySelectorAll("#static-align-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.align === curAlign));
+    const curDark = ig.card_darkness != null ? Number(ig.card_darkness) : 75;
+    if ($("static-edit-darkness")) $("static-edit-darkness").value = curDark;
+    if ($("static-darkness-val")) $("static-darkness-val").textContent = `${curDark}%`;
     if ($("static-edit-fontsize")) $("static-edit-fontsize").value = curFs;
     if ($("static-line2-size-val")) $("static-line2-size-val").textContent = `${curFs}px`;
     if ($("static-edit-caption")) $("static-edit-caption").value = capText;
@@ -1995,14 +2007,31 @@
 
         ctx45.drawImage(photoImg, drawX, drawY, drawW, drawH);
 
-        // Twilight Navy (#0A192F -> #003580) bottom gradient scrim
-        const grad = ctx45.createLinearGradient(0, h * 0.42, 0, h);
-        grad.addColorStop(0, "rgba(10, 25, 47, 0)");
-        grad.addColorStop(0.32, "rgba(0, 53, 128, 0.58)");
-        grad.addColorStop(0.68, "rgba(10, 25, 47, 0.90)");
-        grad.addColorStop(1.0, "rgba(10, 25, 47, 0.98)");
-        ctx45.fillStyle = grad;
-        ctx45.fillRect(0, 0, w, h);
+        // Twilight Navy scrim scaled by user Darkness slider (0–100%, default 75%)
+        const darkFactor = Math.max(0, Math.min(1, (ig.card_darkness != null ? Number(ig.card_darkness) : 75) / 75));
+        const textPos = (ig.text_position || "bottom").toLowerCase();
+        if (darkFactor > 0.01) {
+          let grad;
+          if (textPos === "top") {
+            grad = ctx45.createLinearGradient(0, 0, 0, h * 0.65);
+            grad.addColorStop(0, `rgba(10, 25, 47, ${Math.min(0.96, 0.92 * darkFactor)})`);
+            grad.addColorStop(0.55, `rgba(0, 53, 128, ${Math.min(0.75, 0.50 * darkFactor)})`);
+            grad.addColorStop(1.0, "rgba(10, 25, 47, 0)");
+          } else if (textPos === "center") {
+            grad = ctx45.createLinearGradient(0, h * 0.15, 0, h * 0.9);
+            grad.addColorStop(0, "rgba(10, 25, 47, 0)");
+            grad.addColorStop(0.5, `rgba(10, 25, 47, ${Math.min(0.88, 0.72 * darkFactor)})`);
+            grad.addColorStop(1.0, "rgba(10, 25, 47, 0)");
+          } else {
+            grad = ctx45.createLinearGradient(0, h * 0.40, 0, h);
+            grad.addColorStop(0, "rgba(10, 25, 47, 0)");
+            grad.addColorStop(0.32, `rgba(0, 53, 128, ${Math.min(0.85, 0.58 * darkFactor)})`);
+            grad.addColorStop(0.68, `rgba(10, 25, 47, ${Math.min(0.96, 0.90 * darkFactor)})`);
+            grad.addColorStop(1.0, `rgba(10, 25, 47, ${Math.min(0.99, 0.98 * darkFactor)})`);
+          }
+          ctx45.fillStyle = grad;
+          ctx45.fillRect(0, 0, w, h);
+        }
       } else {
         // --- CLEAN TWILIGHT NAVY PLACEHOLDER (#0A192F -> #003580) ---
         const bgGrad = ctx45.createLinearGradient(0, 0, 0, h);
@@ -2076,40 +2105,57 @@
         const scaleVal = parseInt(ig.line2_font_size || ig.line1_font_size || 32, 10);
         const fontScale = Math.max(0.6, Math.min(1.6, scaleVal / 32.0));
 
-        // Category Badge (#003882) positioned above headlines
-        const badgeText = (ig.badge_text || "NEWS").toUpperCase();
+        // Category Badge (#003882) positioned above headlines (respects empty badge, position & alignment!)
+        const badgeText = (ig.badge_text != null ? ig.badge_text : "NEWS").trim().toUpperCase();
         const badgeFontSize = Math.round(28 * fontScale);
         ctx45.font = `bold ${badgeFontSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
         const badgeMetric = ctx45.measureText(badgeText);
         const bPadH = Math.round(24 * fontScale);
         const bPadV = Math.round(10 * fontScale);
-        const bW = badgeMetric.width + bPadH * 2;
-        const bH = badgeFontSize + bPadV * 2;
-        const badgeX = safeLeft;
+        const bW = badgeText ? (badgeMetric.width + bPadH * 2) : 0;
+        const bH = badgeText ? (badgeFontSize + bPadV * 2) : 0;
+
+        const textAlignMode = (ig.text_align || "left").toLowerCase() === "center" ? "center" : "left";
+        const textPosMode = (ig.text_position || "bottom").toLowerCase();
+        const anchorX = textAlignMode === "center" ? (w / 2) : safeLeft;
+        const badgeX = textAlignMode === "center" ? ((w - bW) / 2) : safeLeft;
 
         // Base headline font sizes scaled proportionally for all lines
         const baseLineSize = Math.round(48 * fontScale);
         const lineGap = Math.round(12 * fontScale);
 
         const estimatedHeadlinesHeight = (has3Lines ? 3 : 2) * (baseLineSize + lineGap) + bH + Math.round(40 * fontScale);
-        const badgeY = Math.min(h * 0.94 - estimatedHeadlinesHeight, has3Lines ? h * 0.63 : h * 0.69);
-
-        ctx45.fillStyle = ig.badge_color || "#003882";
-        ctx45.beginPath();
-        if (typeof ctx45.roundRect === "function") {
-          ctx45.roundRect(badgeX, badgeY, bW, bH, Math.max(6, Math.round(10 * fontScale)));
+        let badgeY;
+        if (textPosMode === "top") {
+          badgeY = Math.round(h * 0.21);
+        } else if (textPosMode === "center") {
+          badgeY = Math.round((h - estimatedHeadlinesHeight) / 2);
         } else {
-          ctx45.rect(badgeX, badgeY, bW, bH);
+          badgeY = Math.min(h * 0.94 - estimatedHeadlinesHeight, has3Lines ? h * 0.63 : h * 0.69);
         }
-        ctx45.fill();
 
-        ctx45.fillStyle = "#ffffff";
-        ctx45.fillText(badgeText, badgeX + bPadH, badgeY + bH - bPadV - Math.round(4 * fontScale));
+        if (badgeText) {
+          ctx45.fillStyle = ig.badge_color || "#003882";
+          ctx45.beginPath();
+          if (typeof ctx45.roundRect === "function") {
+            ctx45.roundRect(badgeX, badgeY, bW, bH, Math.max(6, Math.round(10 * fontScale)));
+          } else {
+            ctx45.rect(badgeX, badgeY, bW, bH);
+          }
+          ctx45.fill();
+
+          ctx45.save();
+          ctx45.textAlign = "left";
+          ctx45.fillStyle = "#ffffff";
+          ctx45.fillText(badgeText, badgeX + bPadH, badgeY + bH - bPadV - Math.round(4 * fontScale));
+          ctx45.restore();
+        }
 
         // Headline Lines within Safety Zone - UNIFIED FONT SIZE
-        let currentY = badgeY + bH + Math.round(44 * fontScale);
+        let currentY = badgeY + bH + Math.round((badgeText ? 44 : 24) * fontScale);
 
         ctx45.save();
+        ctx45.textAlign = textAlignMode;
         ctx45.shadowColor = "rgba(0, 0, 0, 0.85)";
         ctx45.shadowBlur = Math.round(8 * fontScale);
         ctx45.shadowOffsetY = 2;
@@ -2119,43 +2165,50 @@
         const fit3 = has3Lines ? fitHeadlineFontSize(ctx45, line3, baseLineSize, maxTextWidth) : fit2;
         const unifiedSize = has3Lines ? Math.min(fit1, fit2, fit3) : Math.min(fit1, fit2);
 
-        const col1 = (ig.line1_color === "blue") ? "#00A3FF" : "#ffffff";
-        const col2 = (ig.line2_color === "blue") ? "#00A3FF" : "#ffffff";
-        const col3 = (ig.line3_color === "white") ? "#ffffff" : "#00A3FF";
+        const resolveTextCol = (c, def) => {
+          const k = (c || def || "white").toLowerCase();
+          if (k === "blue") return "#00A3FF";
+          if (k === "sky") return "#7DD3FC";
+          if (k === "red") return "#F87171";
+          return "#ffffff";
+        };
+        const col1 = resolveTextCol(ig.line1_color, "white");
+        const col2 = resolveTextCol(ig.line2_color, "white");
+        const col3 = resolveTextCol(ig.line3_color, "blue");
 
         if (has3Lines) {
           ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
           ctx45.fillStyle = col1;
           ctx45.shadowColor = (col1 === "#00A3FF") ? "rgba(0, 56, 130, 0.85)" : "rgba(0, 0, 0, 0.85)";
           ctx45.shadowBlur = Math.round((col1 === "#00A3FF" ? 10 : 8) * fontScale);
-          ctx45.fillText(line1, badgeX, currentY);
+          ctx45.fillText(line1, anchorX, currentY);
 
           currentY += unifiedSize + lineGap;
           ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
           ctx45.fillStyle = col2;
           ctx45.shadowColor = (col2 === "#00A3FF") ? "rgba(0, 56, 130, 0.85)" : "rgba(0, 0, 0, 0.85)";
           ctx45.shadowBlur = Math.round((col2 === "#00A3FF" ? 10 : 8) * fontScale);
-          ctx45.fillText(line2, badgeX, currentY);
+          ctx45.fillText(line2, anchorX, currentY);
 
           currentY += unifiedSize + lineGap;
           ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
           ctx45.fillStyle = col3;
           ctx45.shadowColor = (col3 === "#00A3FF") ? "rgba(0, 56, 130, 0.85)" : "rgba(0, 0, 0, 0.85)";
           ctx45.shadowBlur = Math.round((col3 === "#00A3FF" ? 10 : 8) * fontScale);
-          ctx45.fillText(line3, badgeX, currentY);
+          ctx45.fillText(line3, anchorX, currentY);
         } else {
           ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
           ctx45.fillStyle = col1;
           ctx45.shadowColor = (col1 === "#00A3FF") ? "rgba(0, 56, 130, 0.85)" : "rgba(0, 0, 0, 0.85)";
           ctx45.shadowBlur = Math.round((col1 === "#00A3FF" ? 10 : 8) * fontScale);
-          ctx45.fillText(line1, badgeX, currentY);
+          ctx45.fillText(line1, anchorX, currentY);
 
           currentY += unifiedSize + lineGap + 4;
           ctx45.font = `900 ${unifiedSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
           ctx45.fillStyle = col2;
           ctx45.shadowColor = (col2 === "#00A3FF") ? "rgba(0, 56, 130, 0.85)" : "rgba(0, 0, 0, 0.85)";
           ctx45.shadowBlur = Math.round((col2 === "#00A3FF" ? 10 : 8) * fontScale);
-          ctx45.fillText(line2, badgeX, currentY);
+          ctx45.fillText(line2, anchorX, currentY);
         }
 
         if (hasCta) {
@@ -2165,7 +2218,7 @@
           ctx45.fillStyle = ctaColor;
           ctx45.shadowColor = ctaShadow;
           ctx45.shadowBlur = Math.round(8 * fontScale);
-          ctx45.fillText(ctaText.toUpperCase(), badgeX, currentY);
+          ctx45.fillText(ctaText.toUpperCase(), anchorX, currentY);
         }
         ctx45.restore();
 
@@ -7737,6 +7790,9 @@
           photo_zoom: parseInt($("photo-zoom-range")?.value, 10) || 100,
           photo_shift_x: parseInt($("photo-shift-x-range")?.value, 10) || 0,
           photo_shift_y: parseInt($("photo-shift-y-range")?.value, 10) || 0,
+          text_position: document.querySelector("#static-pos-seg .pro-seg-btn.active")?.dataset.pos || "bottom",
+          text_align: document.querySelector("#static-align-seg .pro-seg-btn.active")?.dataset.align || "left",
+          card_darkness: parseInt($("static-edit-darkness")?.value ?? "75", 10),
           carousel_slides: typeof getCleanCarouselSlidesForSave === "function" ? getCleanCarouselSlidesForSave() : [],
           show_swipe_arrow: $("ai-check-swipe-arrow")?.checked || false,
           location_stamp: $("ai-input-location")?.value || "",
@@ -7798,6 +7854,7 @@
         baseShiftX = parseInt($(shiftXId)?.value || "0", 10) || 0;
         baseShiftY = parseInt($(shiftYId)?.value || "0", 10) || 0;
         canvas.style.cursor = "grabbing";
+        canvas.closest(".canvas-safe-zone-wrap")?.classList.add("canvas-dragging");
       };
 
       const onMove = (clientX, clientY) => {
@@ -7817,6 +7874,7 @@
         if (!dragging) return;
         dragging = false;
         canvas.style.cursor = "grab";
+        canvas.closest(".canvas-safe-zone-wrap")?.classList.remove("canvas-dragging");
       };
 
       canvas.addEventListener("pointerdown", (e) => {
@@ -7914,6 +7972,9 @@
             photo_zoom: parseInt($("photo-zoom-range")?.value, 10) || 100,
             photo_shift_x: parseInt($("photo-shift-x-range")?.value, 10) || 0,
             photo_shift_y: parseInt($("photo-shift-y-range")?.value, 10) || 0,
+            text_position: document.querySelector("#static-pos-seg .pro-seg-btn.active")?.dataset.pos || "bottom",
+            text_align: document.querySelector("#static-align-seg .pro-seg-btn.active")?.dataset.align || "left",
+            card_darkness: parseInt($("static-edit-darkness")?.value ?? "75", 10),
           };
           await api("/api/package/adjust-static-post", {
             method: "POST",
@@ -7924,12 +7985,179 @@
       }, 2500);
     };
 
+    // v143.0 Pro Editor Controls: Color Swatches, Layout/Align Segmented Pills, Darkness Slider, 4-Swatch Brand BG & Undo/Redo
+    const d1UndoStack = [];
+    const d1RedoStack = [];
+    const captureD1State = () => ({
+      badge: $("static-edit-badge")?.value ?? "",
+      l1: $("static-edit-line1")?.value ?? "",
+      l2: $("static-edit-line2")?.value ?? "",
+      l3: $("static-edit-line3")?.value ?? "",
+      c1: $("static-edit-line1-color")?.value || "white",
+      c2: $("static-edit-line2-color")?.value || "white",
+      c3: $("static-edit-line3-color")?.value || "blue",
+      cta: $("static-edit-cta")?.value ?? "",
+      fs: $("static-edit-fontsize")?.value || "32",
+      dark: $("static-edit-darkness")?.value ?? "75",
+      pos: document.querySelector("#static-pos-seg .pro-seg-btn.active")?.dataset.pos || "bottom",
+      align: document.querySelector("#static-align-seg .pro-seg-btn.active")?.dataset.align || "left",
+      zoom: $("photo-zoom-range")?.value || "100",
+      sx: $("photo-shift-x-range")?.value || "0",
+      sy: $("photo-shift-y-range")?.value || "0",
+    });
+    const updateD1UndoButtons = () => {
+      if ($("btn-d1-undo")) $("btn-d1-undo").disabled = d1UndoStack.length < 2;
+      if ($("btn-d1-redo")) $("btn-d1-redo").disabled = d1RedoStack.length === 0;
+    };
+    const pushD1History = () => {
+      const snap = JSON.stringify(captureD1State());
+      if (d1UndoStack[d1UndoStack.length - 1] === snap) return;
+      d1UndoStack.push(snap);
+      if (d1UndoStack.length > 30) d1UndoStack.shift();
+      d1RedoStack.length = 0;
+      updateD1UndoButtons();
+    };
+    const applyD1Snapshot = (snapStr) => {
+      try {
+        const st = JSON.parse(snapStr);
+        if ($("static-edit-badge")) $("static-edit-badge").value = st.badge;
+        if ($("static-edit-line1")) $("static-edit-line1").value = st.l1;
+        if ($("static-edit-line2")) $("static-edit-line2").value = st.l2;
+        if ($("static-edit-line3")) $("static-edit-line3").value = st.l3;
+        if ($("static-edit-line1-color")) $("static-edit-line1-color").value = st.c1;
+        if ($("static-edit-line2-color")) $("static-edit-line2-color").value = st.c2;
+        if ($("static-edit-line3-color")) $("static-edit-line3-color").value = st.c3;
+        if ($("static-edit-cta")) $("static-edit-cta").value = st.cta;
+        if ($("static-edit-fontsize")) $("static-edit-fontsize").value = st.fs;
+        if ($("static-edit-darkness")) $("static-edit-darkness").value = st.dark;
+        if ($("static-darkness-val")) $("static-darkness-val").textContent = `${st.dark}%`;
+        if ($("photo-zoom-range")) $("photo-zoom-range").value = st.zoom;
+        if ($("photo-shift-x-range")) $("photo-shift-x-range").value = st.sx;
+        if ($("photo-shift-y-range")) $("photo-shift-y-range").value = st.sy;
+        document.querySelectorAll("#static-pos-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.pos === st.pos));
+        document.querySelectorAll("#static-align-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.align === st.align));
+        document.querySelectorAll(".pro-color-swatches").forEach((group) => {
+          const sel = $(group.dataset.colorFor);
+          const val = (sel?.value || "white").toLowerCase();
+          group.querySelectorAll(".pro-swatch").forEach((sw) => sw.classList.toggle("active", sw.dataset.color === val));
+        });
+        if (currentStaticPost) {
+          currentStaticPost.text_position = st.pos;
+          currentStaticPost.text_align = st.align;
+          currentStaticPost.card_darkness = Number(st.dark);
+        }
+        updateStaticPostLive();
+        scheduleSocialAutoSave();
+      } catch (_) {}
+    };
+
+    $("btn-d1-undo")?.addEventListener("click", () => {
+      if (d1UndoStack.length < 2) return;
+      d1RedoStack.push(d1UndoStack.pop());
+      applyD1Snapshot(d1UndoStack[d1UndoStack.length - 1]);
+      updateD1UndoButtons();
+    });
+    $("btn-d1-redo")?.addEventListener("click", () => {
+      if (!d1RedoStack.length) return;
+      const next = d1RedoStack.pop();
+      d1UndoStack.push(next);
+      applyD1Snapshot(next);
+      updateD1UndoButtons();
+    });
+
+    // Wire 1-click color swatch dots
+    document.querySelectorAll(".pro-color-swatches .pro-swatch").forEach((sw) => {
+      sw.addEventListener("click", () => {
+        pushD1History();
+        const group = sw.closest(".pro-color-swatches");
+        const sel = $(group?.dataset.colorFor);
+        if (sel) {
+          sel.value = sw.dataset.color;
+          sel.dispatchEvent(new Event("change"));
+        }
+        group?.querySelectorAll(".pro-swatch").forEach((b) => b.classList.toggle("active", b === sw));
+        pushD1History();
+      });
+    });
+
+    // Wire Layout Position & Alignment Segmented Controls + Darkness Slider
+    document.querySelectorAll("#static-pos-seg .pro-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pushD1History();
+        document.querySelectorAll("#static-pos-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        if (currentStaticPost) currentStaticPost.text_position = btn.dataset.pos;
+        drawStaticPostCanvases(currentStaticPost);
+        pushD1History();
+        scheduleSocialAutoSave();
+      });
+    });
+    document.querySelectorAll("#static-align-seg .pro-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pushD1History();
+        document.querySelectorAll("#static-align-seg .pro-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        if (currentStaticPost) currentStaticPost.text_align = btn.dataset.align;
+        drawStaticPostCanvases(currentStaticPost);
+        pushD1History();
+        scheduleSocialAutoSave();
+      });
+    });
+    $("static-edit-darkness")?.addEventListener("input", () => {
+      const val = parseInt($("static-edit-darkness").value, 10);
+      if ($("static-darkness-val")) $("static-darkness-val").textContent = `${val}%`;
+      if (currentStaticPost) currentStaticPost.card_darkness = val;
+      drawStaticPostCanvases(currentStaticPost);
+      scheduleSocialAutoSave();
+    });
+
+    // Wire 4-Swatch Visual Brand BG Picker (both Single Post & Carousel)
+    document.querySelectorAll(".pro-bg-swatches .pro-bg-swatch").forEach((sw) => {
+      sw.addEventListener("click", async () => {
+        if (!currentPackageId) return;
+        const styleId = sw.dataset.style || "nordic-navy";
+        const target = sw.closest(".pro-bg-swatches")?.dataset.brandTarget || "single";
+        try {
+          if (target === "carousel") {
+            const slideNum = activeCarouselSlide || 1;
+            const res = await api("/api/brand-bg/generate", {
+              method: "POST",
+              body: JSON.stringify({ style_id: styleId }),
+            });
+            if (res?.url && carouselSlidesData && carouselSlidesData[slideNum]) {
+              const s = carouselSlidesData[slideNum];
+              s.photoDataUrl = res.url;
+              s.photo_url = res.url;
+              const img = new Image();
+              img.crossOrigin = "anonymous";
+              img.onload = () => {
+                s.photoImg = img;
+                if ($("carousel-photo-name")) $("carousel-photo-name").textContent = res.style_name || styleId;
+                if (typeof drawCarouselCanvas === "function") drawCarouselCanvas(slideNum);
+              };
+              img.src = `${res.url}?v=${Date.now()}`;
+              showToast(`Slide ${slideNum}: ${res.style_name || styleId}`, "success");
+            }
+          } else {
+            const curVerNum = selectedVersion || (bundle ? bundle.package.current_version : 1);
+            const res = await api("/api/package/use-brand-bg", {
+              method: "POST",
+              body: JSON.stringify({ package_id: currentPackageId, version: curVerNum, style_id: styleId }),
+            });
+            try { localStorage.removeItem(`ilf_d1_photo_${currentPackageId}`); } catch (_) {}
+            await loadPackage(currentPackageId);
+            showToast(`Applied ${res?.featured_image?.style_name || styleId}`, "success");
+          }
+        } catch (err) {
+          showToast(err.message || "Could not apply brand background.", "warning");
+        }
+      });
+    });
+
     [
       "static-edit-badge", "static-edit-line1", "static-edit-line2", "static-edit-line3",
       "static-edit-cta", "static-edit-caption", "static-edit-hashtags",
       "static-edit-fontsize", "photo-zoom-range", "photo-shift-x-range", "photo-shift-y-range"
     ].forEach((id) => {
-      $(id)?.addEventListener("input", scheduleSocialAutoSave);
+      $(id)?.addEventListener("input", () => { pushD1History(); scheduleSocialAutoSave(); });
     });
     [
       "static-edit-line1-color", "static-edit-line2-color", "static-edit-line3-color", "static-edit-cta-color"

@@ -8058,3 +8058,251 @@ body:has(#view-finnish-lab:not(.hidden)) .studio-utility-bar {
   background: rgba(6, 18, 36, 0.78);
   border-radius: 12px;
 }
+
+/* =========================================================
+   v143.0 Pro Editor Studio Chrome (Figma / Lightroom / CapCut Feel)
+   ========================================================= */
+
+/* Matte-Obsidian Studio Stage with Subtle Architectural Dot-Grid */
+#panel-ig .studio-stage-card {
+  background-color: #050B16;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+#panel-ig .static-canvas-views canvas,
+#panel-ig #carousel-canvas {
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Floating Pro Mini-Toolbar above Canvas */
+.pro-stage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 5px 8px;
+  background: rgba(9, 16, 30, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}
+
+.pro-stage-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pro-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #CBD5E1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.pro-icon-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+  color: #FFFFFF;
+}
+
+.pro-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Live Magnetic Center Snap Crosshairs (visible only while dragging) */
+.pro-snap-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
+  z-index: 6;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.canvas-dragging .pro-snap-guides {
+  opacity: 1;
+}
+
+.pro-snap-guides::before,
+.pro-snap-guides::after {
+  content: "";
+  position: absolute;
+  background: rgba(56, 189, 248, 0.72);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+}
+
+.pro-snap-guides::before {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-0.5px);
+}
+
+.pro-snap-guides::after {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  transform: translateY(-0.5px);
+}
+
+/* Lightroom-Style Precision Range Sliders */
+#panel-ig input[type="range"],
+#view-reel-studio input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+  outline: none;
+}
+
+#panel-ig input[type="range"]::-webkit-slider-thumb,
+#view-reel-studio input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #F8FAFC;
+  border: 2px solid #029CD8;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+#panel-ig input[type="range"]::-webkit-slider-thumb:hover,
+#view-reel-studio input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+/* Apple / Figma Segmented Controls */
+.pro-seg-control {
+  display: inline-flex;
+  background: rgba(2, 10, 22, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.pro-seg-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: #94A3B8;
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+  white-space: nowrap;
+}
+
+.pro-seg-btn.active {
+  background: rgba(56, 189, 248, 0.18);
+  color: #FFFFFF;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.4);
+}
+
+/* 1-Click Color Swatch Dots (replaces clunky White/Blue dropdowns) */
+.pro-color-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pro-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.pro-swatch:hover {
+  transform: scale(1.15);
+}
+
+.pro-swatch.active {
+  border-color: #FFFFFF;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.75);
+}
+
+/* 4-Swatch Visual Brand Background Picker */
+.pro-bg-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pro-bg-swatch {
+  position: relative;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  padding: 3px 5px;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.pro-bg-swatch:hover {
+  transform: translateY(-1px);
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+.pro-bg-swatch span {
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+/* Pro Audio Waveform Texture on Reel Timeline Audio Blocks */
+#view-reel-studio .reel-track-block.audio,
+#view-reel-studio .reel-track-block.voiceover {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.16) 0px,
+    rgba(255, 255, 255, 0.16) 2px,
+    transparent 2px,
+    transparent 5px
+  );
+  background-size: 100% 55%;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+}
+
+/* Calm Matte-Obsidian Stage for Reel 9:16 Video Preview */
+#view-reel-studio .reel-stage-container,
+#view-reel-studio .reel-canvas-wrap {
+  background-color: #050B16;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: 16px 16px;
+}

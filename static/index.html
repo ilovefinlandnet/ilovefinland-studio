@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=138.0" />
+  <link rel="stylesheet" href="/styles.css?v=143.0" />
   <link rel="stylesheet" href="/reel-studio.css?v=55.0" />
   <link rel="stylesheet" href="/finnish-lab.css?v=126.0" />
   <link rel="icon" type="image/png" href="/assets/ilf-heart.png" />
@@ -835,6 +835,10 @@
                             <option value="fi-FI-NooraNeural">Finnish — Female (Noora)</option>
                             <option value="fi-FI-HarriNeural">Finnish — Male (Harri)</option>
                           </select>
+                          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.72rem;color:#CBD5E1;cursor:pointer;">
+                            <input type="checkbox" id="chk-reel-auto-captions" checked />
+                            <span>Auto-sync timed captions on timeline</span>
+                          </label>
                           <button type="button" id="btn-reel-generate-vo" class="btn btn-sm btn-primary" style="width:100%;background:linear-gradient(135deg,#003580 0%,#029CD8 100%);border:none;color:#fff;font-weight:600;">
                             Generate AI Voiceover
                           </button>
@@ -1774,8 +1778,24 @@
                       No photo uploaded yet — open <strong>Photo &amp; Framing</strong> on the right.
                     </div>
 
+                    <!-- Floating Pro Mini-Toolbar (Undo / Redo / Framing Hint) -->
+                    <div class="pro-stage-toolbar">
+                      <div class="pro-stage-toolbar-group">
+                        <button type="button" id="btn-d1-undo" class="pro-icon-btn" title="Undo (⌘Z)" disabled>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
+                          <span>Undo</span>
+                        </button>
+                        <button type="button" id="btn-d1-redo" class="pro-icon-btn" title="Redo (⌘⇧Z)" disabled>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"></polyline><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path></svg>
+                          <span>Redo</span>
+                        </button>
+                      </div>
+                      <span style="font-size:0.66rem;color:#64748B;letter-spacing:0.01em;">Drag photo to frame</span>
+                    </div>
+
                     <div class="static-canvas-views canvas-safe-zone-wrap" style="position:relative;">
                       <div id="d1-safe-zone-overlay" class="canvas-safe-zone-overlay hidden"></div>
+                      <div class="pro-snap-guides" aria-hidden="true"></div>
                       <div class="static-canvas-col format-col active-format" id="format-view-feed">
                         <canvas id="static-post-canvas" width="1080" height="1350" style="width:100%;height:auto;aspect-ratio:4/5;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:block;background:#0A192F;"></canvas>
                       </div>
@@ -1817,9 +1837,17 @@
                     <div class="wp-field-wrap">
                       <div class="wp-field-label-row">
                         <label class="label-sm" for="static-edit-line1">Headline Line 1</label>
-                        <select id="static-edit-line1-color" class="wp-input" style="width:auto;padding:2px 8px;font-size:0.74rem;height:auto;font-weight:600;cursor:pointer;background:#061224;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">
+                        <div class="pro-color-swatches" data-color-for="static-edit-line1-color">
+                          <button type="button" class="pro-swatch active" data-color="white" title="White" style="background:#FFFFFF;"></button>
+                          <button type="button" class="pro-swatch" data-color="blue" title="Nordic Blue" style="background:#00A3FF;"></button>
+                          <button type="button" class="pro-swatch" data-color="sky" title="Ice Sky" style="background:#7DD3FC;"></button>
+                          <button type="button" class="pro-swatch" data-color="red" title="Breaking Red" style="background:#F87171;"></button>
+                        </div>
+                        <select id="static-edit-line1-color" class="wp-input" style="display:none;">
                           <option value="white" selected>White</option>
                           <option value="blue">Blue</option>
+                          <option value="sky">Ice Sky</option>
+                          <option value="red">Breaking Red</option>
                         </select>
                       </div>
                       <input type="text" id="static-edit-line1" class="wp-input" />
@@ -1829,9 +1857,17 @@
                     <div class="wp-field-wrap">
                       <div class="wp-field-label-row">
                         <label class="label-sm" for="static-edit-line2">Headline Line 2</label>
-                        <select id="static-edit-line2-color" class="wp-input" style="width:auto;padding:2px 8px;font-size:0.74rem;height:auto;font-weight:600;cursor:pointer;background:#061224;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">
+                        <div class="pro-color-swatches" data-color-for="static-edit-line2-color">
+                          <button type="button" class="pro-swatch active" data-color="white" title="White" style="background:#FFFFFF;"></button>
+                          <button type="button" class="pro-swatch" data-color="blue" title="Nordic Blue" style="background:#00A3FF;"></button>
+                          <button type="button" class="pro-swatch" data-color="sky" title="Ice Sky" style="background:#7DD3FC;"></button>
+                          <button type="button" class="pro-swatch" data-color="red" title="Breaking Red" style="background:#F87171;"></button>
+                        </div>
+                        <select id="static-edit-line2-color" class="wp-input" style="display:none;">
                           <option value="white" selected>White</option>
                           <option value="blue">Blue</option>
+                          <option value="sky">Ice Sky</option>
+                          <option value="red">Breaking Red</option>
                         </select>
                       </div>
                       <input type="text" id="static-edit-line2" class="wp-input" />
@@ -1841,21 +1877,57 @@
                     <div class="wp-field-wrap">
                       <div class="wp-field-label-row">
                         <label class="label-sm" for="static-edit-line3">Headline Line 3 (Optional)</label>
-                        <select id="static-edit-line3-color" class="wp-input" style="width:auto;padding:2px 8px;font-size:0.74rem;height:auto;font-weight:600;cursor:pointer;background:#061224;border:1px solid rgba(255,255,255,0.12);color:#FFFFFF;">
+                        <div class="pro-color-swatches" data-color-for="static-edit-line3-color">
+                          <button type="button" class="pro-swatch" data-color="white" title="White" style="background:#FFFFFF;"></button>
+                          <button type="button" class="pro-swatch active" data-color="blue" title="Nordic Blue" style="background:#00A3FF;"></button>
+                          <button type="button" class="pro-swatch" data-color="sky" title="Ice Sky" style="background:#7DD3FC;"></button>
+                          <button type="button" class="pro-swatch" data-color="red" title="Breaking Red" style="background:#F87171;"></button>
+                        </div>
+                        <select id="static-edit-line3-color" class="wp-input" style="display:none;">
                           <option value="blue" selected>Blue</option>
                           <option value="white">White</option>
+                          <option value="sky">Ice Sky</option>
+                          <option value="red">Breaking Red</option>
                         </select>
                       </div>
                       <input type="text" id="static-edit-line3" class="wp-input" placeholder="Optional 3rd line" />
                     </div>
 
-                    <!-- Font Size -->
-                    <div class="wp-field-wrap">
-                      <div class="wp-field-label-row">
-                        <label class="label-sm" for="static-edit-fontsize">Font Size</label>
-                        <span class="hint-inline" id="static-line2-size-val">32px</span>
+                    <!-- Pro Freehand Layout: Position, Alignment, Font Size & Scrim Darkness -->
+                    <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:8px;margin-bottom:10px;">
+                      <div class="wp-field-wrap" style="margin:0;">
+                        <label class="label-sm" style="margin-bottom:4px;display:block;">Layout Position</label>
+                        <div class="pro-seg-control" id="static-pos-seg" style="width:100%;">
+                          <button type="button" class="pro-seg-btn active" data-pos="bottom">Bottom</button>
+                          <button type="button" class="pro-seg-btn" data-pos="center">Center</button>
+                          <button type="button" class="pro-seg-btn" data-pos="top">Top</button>
+                        </div>
                       </div>
-                      <input type="range" id="static-edit-fontsize" min="20" max="48" step="1" value="32" style="width:100%;cursor:pointer;" />
+                      <div class="wp-field-wrap" style="margin:0;">
+                        <label class="label-sm" style="margin-bottom:4px;display:block;">Alignment</label>
+                        <div class="pro-seg-control" id="static-align-seg" style="width:100%;">
+                          <button type="button" class="pro-seg-btn active" data-align="left">Left</button>
+                          <button type="button" class="pro-seg-btn" data-align="center">Center</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Font Size & Scrim Darkness -->
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+                      <div class="wp-field-wrap" style="margin:0;">
+                        <div class="wp-field-label-row">
+                          <label class="label-sm" for="static-edit-fontsize">Font Size</label>
+                          <span class="hint-inline" id="static-line2-size-val">32px</span>
+                        </div>
+                        <input type="range" id="static-edit-fontsize" min="20" max="48" step="1" value="32" style="width:100%;cursor:pointer;" />
+                      </div>
+                      <div class="wp-field-wrap" style="margin:0;">
+                        <div class="wp-field-label-row">
+                          <label class="label-sm" for="static-edit-darkness">Darkness</label>
+                          <span class="hint-inline" id="static-darkness-val">75%</span>
+                        </div>
+                        <input type="range" id="static-edit-darkness" min="0" max="100" step="2" value="75" style="width:100%;cursor:pointer;" />
+                      </div>
                     </div>
 
                     <!-- Footer CTA -->
@@ -1920,6 +1992,12 @@
                         </button>
                         <input type="file" id="input-upload-post-photo" accept="image/jpeg,image/png,image/webp" style="display:none;" />
                         <span id="static-post-photo-name" class="hint-text" style="margin:0;font-size:0.75rem;color:#B8C4D4;">No photo selected</span>
+                      </div>
+                      <div class="pro-bg-swatches" data-brand-target="single">
+                        <button type="button" class="pro-bg-swatch" data-style="nordic-navy" style="background:linear-gradient(135deg,#061942 55%,#10306C 100%);"><span>Navy</span></button>
+                        <button type="button" class="pro-bg-swatch" data-style="arctic-blue" style="background:linear-gradient(135deg,#082457 55%,#12448C 100%);"><span>Arctic</span></button>
+                        <button type="button" class="pro-bg-swatch" data-style="midnight-slate" style="background:linear-gradient(135deg,#0B1426 55%,#162644 100%);"><span>Slate</span></button>
+                        <button type="button" class="pro-bg-swatch" data-style="breaking-navy" style="background:linear-gradient(135deg,#081434 55%,#44142C 100%);"><span>Alert</span></button>
                       </div>
                     </div>
 
@@ -1994,6 +2072,7 @@
                     <!-- Carousel Canvas -->
                     <div class="canvas-safe-zone-wrap" style="position:relative;margin-bottom:12px;">
                       <div id="d2-safe-zone-overlay" class="canvas-safe-zone-overlay hidden"></div>
+                      <div class="pro-snap-guides" aria-hidden="true"></div>
                       <canvas id="carousel-canvas" width="1080" height="1350" style="width:100%;height:auto;aspect-ratio:4/5;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:block;background:#061426;"></canvas>
                     </div>
 
@@ -2099,6 +2178,12 @@
                         </button>
                         <input type="file" id="input-upload-carousel-photo" accept="image/jpeg,image/png,image/webp" style="display:none;" />
                         <span id="carousel-photo-name" class="hint-text" style="margin:0;font-size:0.75rem;color:#B8C4D4;">No photo selected</span>
+                      </div>
+                      <div class="pro-bg-swatches" data-brand-target="carousel">
+                        <button type="button" class="pro-bg-swatch" data-style="nordic-navy" style="background:linear-gradient(135deg,#061942 55%,#10306C 100%);"><span>Navy</span></button>
+                        <button type="button" class="pro-bg-swatch" data-style="arctic-blue" style="background:linear-gradient(135deg,#082457 55%,#12448C 100%);"><span>Arctic</span></button>
+                        <button type="button" class="pro-bg-swatch" data-style="midnight-slate" style="background:linear-gradient(135deg,#0B1426 55%,#162644 100%);"><span>Slate</span></button>
+                        <button type="button" class="pro-bg-swatch" data-style="breaking-navy" style="background:linear-gradient(135deg,#081434 55%,#44142C 100%);"><span>Alert</span></button>
                       </div>
                     </div>
 
@@ -3207,8 +3292,8 @@
   </div>
 
   <script src="/reel-player.js?v=55.0"></script>
-  <script src="/reel-studio.js?v=142.0"></script>
-  <script src="/app.js?v=142.0"></script>
+  <script src="/reel-studio.js?v=143.0"></script>
+  <script src="/app.js?v=143.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

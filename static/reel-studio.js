@@ -473,7 +473,39 @@
             throw new Error(res.error || "Voiceover synthesis failed.");
           }
           this.setAudioTrack("voiceover", res.url, res.filename || "AI Studio Voiceover.mp3");
-          this.notify("AI Voiceover generated and attached to timeline.", "success");
+
+          // v143.0 Auto-Synced Captions (CapCut style, $0) when checkbox is checked
+          const autoCap = document.getElementById("chk-reel-auto-captions")?.checked;
+          if (autoCap && script) {
+            const words = script.split(/\s+/).filter(Boolean);
+            const chunks = [];
+            for (let i = 0; i < words.length; i += 5) {
+              chunks.push(words.slice(i, i + 5).join(" "));
+            }
+            if (chunks.length > 0) {
+              const totalEstSec = Math.max(4, Math.min(this.getTotalDuration() || 15, words.length / 2.4));
+              const slotDur = Math.max(1.2, totalEstSec / chunks.length);
+              this.project.text_overlays = (this.project.text_overlays || []).filter((o) => !o._auto_caption);
+              chunks.forEach((chunk, idx) => {
+                this.project.text_overlays.push({
+                  id: `cap_${Date.now()}_${idx}`,
+                  _auto_caption: true,
+                  text: chunk,
+                  start_time: Number((idx * slotDur).toFixed(2)),
+                  duration: Number(Math.max(1.0, slotDur - 0.08).toFixed(2)),
+                  x: 50,
+                  y: 78,
+                  font_size: 46,
+                  color: "#FFFFFF",
+                  bg_color: "rgba(6, 25, 66, 0.82)",
+                  font_weight: "800",
+                });
+              });
+              if (typeof this.renderTimeline === "function") this.renderTimeline();
+              if (typeof this.syncPlayerState === "function") this.syncPlayerState();
+            }
+          }
+          this.notify(autoCap ? "AI Voiceover + synced captions added to timeline." : "AI Voiceover generated and attached.", "success");
         } catch (err) {
           this.notify(`Voiceover error: ${err.message}`, "error");
         } finally {

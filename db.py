@@ -3888,6 +3888,19 @@ def adjust_static_post(
                 ig_post["photo_shift_y"] = int(adjustments["photo_shift_y"])
             except (ValueError, TypeError):
                 pass
+        if "text_position" in adjustments:
+            pos = str(adjustments["text_position"]).strip().lower()
+            if pos in ("bottom", "center", "top"):
+                ig_post["text_position"] = pos
+        if "text_align" in adjustments:
+            aln = str(adjustments["text_align"]).strip().lower()
+            if aln in ("left", "center"):
+                ig_post["text_align"] = aln
+        if "card_darkness" in adjustments:
+            try:
+                ig_post["card_darkness"] = max(0, min(100, int(adjustments["card_darkness"])))
+            except (ValueError, TypeError):
+                pass
 
         now = utc_now_iso()
         new_ver = cur_ver + 1
