@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=152.1" />
+  <link rel="stylesheet" href="/styles.css?v=153.0" />
   <link rel="stylesheet" href="/reel-studio.css?v=55.0" />
   <link rel="stylesheet" href="/finnish-lab.css?v=126.0" />
   <link rel="icon" type="image/png" href="/assets/ilf-heart.png" />
@@ -402,6 +402,8 @@
         <!-- VIEW: ARTICLE SUGGESTIONS (EDITORIAL DISCOVERY) -->
         <section id="view-ideas" class="view hidden">
           <div class="card" style="padding:22px;border-radius:14px;background:#082347;border:1px solid rgba(75, 137, 188, 0.28);">
+            <!-- v153.0 Today's Top 5 Newsroom Strip -->
+            <div id="ideas-top5-strip" class="newsroom-top5-strip hidden"></div>
             <!-- 1. Header -->
             <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid rgba(75, 137, 188, 0.28);">
               <div style="display:flex;align-items:flex-start;gap:12px;">
@@ -1423,11 +1425,23 @@
                   <div id="sec-art-content" class="article-section-anchor">
                     <!-- Headline & Short Summary (Clean — Zero 18 Copy Button Spam) -->
                     <div class="wp-field-wrap" style="margin-bottom:12px;">
-                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
+                      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
                         <label class="label-sm" for="wp-field-headline" style="margin:0;">Headline / Title <span class="req-star">*</span></label>
-                        <button type="button" id="btn-rewrite-news-style" class="btn btn-secondary btn-xs" title="Rewrite headline & lead into active-verb English journalism reporting from Finland" style="height:24px;padding:0 9px;font-size:11px;font-weight:600;border:1px solid rgba(56,189,248,0.28);color:#7DD3FC;background:rgba(6,18,36,0.75);">News Style</button>
+                        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                          <button type="button" id="btn-rewrite-news-style" class="btn btn-secondary btn-xs" title="Rewrite headline & lead into active-verb English journalism reporting from Finland" style="height:24px;padding:0 9px;font-size:11px;font-weight:600;border:1px solid rgba(56,189,248,0.28);color:#7DD3FC;background:rgba(6,18,36,0.75);">News Style</button>
+                          <button type="button" id="btn-view-source-reader" class="btn btn-secondary btn-xs" title="Read extracted facts & numbers from linked Finnish news sources" style="height:24px;padding:0 9px;font-size:11px;font-weight:600;border:1px solid rgba(148,163,184,0.24);color:#CBD5E1;background:rgba(6,18,36,0.75);">Source Reader</button>
+                          <button type="button" id="btn-auto-internal-links" class="btn btn-secondary btn-xs" title="Fetch & insert matching live ilovefinland.net articles for SEO" style="height:24px;padding:0 9px;font-size:11px;font-weight:600;border:1px solid rgba(16,185,129,0.28);color:#6EE7B7;background:rgba(6,18,36,0.75);">+ Internal Links</button>
+                        </div>
                       </div>
                       <input type="text" id="wp-field-headline" class="wp-input" style="font-size:1.05rem;font-weight:700;padding:10px 12px;" placeholder="Article headline..." />
+                      <div id="pkg-channel-checklist" class="channel-checklist-bar" aria-label="Publishing channel checklist">
+                        <span class="channel-checklist-label">Published:</span>
+                        <button type="button" class="channel-pill" data-ch="wp">WP</button>
+                        <button type="button" class="channel-pill" data-ch="ig">IG Feed</button>
+                        <button type="button" class="channel-pill" data-ch="story">Story</button>
+                        <button type="button" class="channel-pill" data-ch="fb">Facebook</button>
+                        <button type="button" class="channel-pill" data-ch="reel">Reel</button>
+                      </div>
                     </div>
 
                     <div class="wp-field-wrap" style="margin-bottom:12px;">
@@ -1538,10 +1552,12 @@
                                 <button type="button" class="btn btn-ghost btn-xs btn-download-img" data-format="jpeg" id="btn-dl-jpeg" style="padding:6px 9px;">JPG</button>
                                 <button type="button" class="btn btn-ghost btn-xs btn-download-img" data-format="png" id="btn-dl-png" style="padding:6px 9px;">PNG</button>
                               </div>
-                              <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">
+                              <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
                                 <input type="text" id="input-photo-search-query" class="form-control" placeholder="Search exact photo (e.g. Turku Cathedral, Helsinki tram)…" style="height:30px;font-size:12px;padding:4px 9px;background:rgba(6,11,21,0.9);border:1px solid rgba(148,163,184,0.2);border-radius:7px;flex:1;" />
-                                <button type="button" id="btn-photo-search-go" class="btn btn-secondary btn-xs" style="height:30px;padding:0 11px;font-size:11.5px;font-weight:600;white-space:nowrap;">Find Photo</button>
+                                <button type="button" id="btn-photo-search-go" class="btn btn-secondary btn-xs" style="height:30px;padding:0 10px;font-size:11.5px;font-weight:600;white-space:nowrap;">Find</button>
+                                <button type="button" id="btn-pick-photo-grid" class="btn btn-secondary btn-xs" title="Browse top 6 visual candidates & tap to apply" style="height:30px;padding:0 10px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid rgba(56,189,248,0.32);color:#7DD3FC;">Pick 6</button>
                               </div>
+                              <div id="photo-picker-grid-wrap" class="photo-picker-grid-wrap hidden"></div>
                             </div>
                           </div>
 
@@ -3494,9 +3510,19 @@
     <img id="pro-lightbox-img" class="pro-lightbox-img" src="" alt="Fullscreen Preview" />
     <div style="margin-top:12px;font-size:0.75rem;color:#94A3B8;">Click anywhere or press Esc to close</div>
   </div>
+  <!-- v153.0 Side-by-Side Finnish Source Reader Modal -->
+  <div id="source-reader-backdrop" class="cmdk-backdrop hidden" role="dialog" aria-modal="true" aria-label="Finnish Source Reader">
+    <div class="source-reader-modal" onclick="event.stopPropagation()">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.08);">
+        <div style="font-size:0.88rem;font-weight:700;color:#F8FAFC;">Finnish Source Reader (Fact-Check)</div>
+        <button type="button" id="btn-close-source-reader" class="btn btn-ghost btn-xs" style="padding:4px 8px;">✕</button>
+      </div>
+      <div id="source-reader-body" style="padding:14px 16px;overflow-y:auto;max-height:70vh;font-size:0.82rem;line-height:1.6;color:#CBD5E1;"></div>
+    </div>
+  </div>
 
   <script src="/reel-studio.js?v=146.0"></script>
-  <script src="/app.js?v=152.0"></script>
+  <script src="/app.js?v=153.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

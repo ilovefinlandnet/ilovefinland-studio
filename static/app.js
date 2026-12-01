@@ -866,6 +866,7 @@
     if (!pkgId) return;
     try {
       currentPackageId = pkgId;
+      window.currentPackageId = pkgId;
       const sel = $("package-selector");
       if (sel) sel.value = String(pkgId);
       bundle = await api(`/api/package?id=${pkgId}`);
@@ -11230,5 +11231,253 @@ ${content}`;
     })();
 
     checkAuth();
+  });
+})();
+
+
+/* =========================================================================
+   v153.0 FULL-STUDIO NEWSROOM SUITE (6-Photo Picker, Source Reader, Live WP Links, Channel Checklist & Top-5 Strip)
+   ========================================================================= */
+(function initV153NewsroomSuite() {
+  const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // 1. Visual 6-Photo Picker Grid
+  const pickBtn = document.getElementById("btn-pick-photo-grid");
+  const gridWrap = document.getElementById("photo-picker-grid-wrap");
+  if (pickBtn && gridWrap) {
+    pickBtn.addEventListener("click", async () => {
+      const pkgId = window.currentPackageId || (typeof currentPackageId !== "undefined" ? currentPackageId : null);
+      if (!pkgId) return;
+      const origTxt = pickBtn.textContent;
+      pickBtn.disabled = true;
+      pickBtn.textContent = "Loading…";
+      gridWrap.classList.remove("hidden");
+      gridWrap.innerHTML = `<div style="font-size:11.5px;color:#94A3B8;padding:10px;text-align:center;">Finding top 6 matching Finland photos…</div>`;
+      try {
+        const cq = (document.getElementById("input-photo-search-query")?.value || "").trim();
+        const res = await fetch("/api/package/photo-candidates", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ package_id: pkgId, custom_query: cq, limit: 6 }),
+        });
+        const data = await res.json();
+        const cands = data.candidates || [];
+        if (!cands.length) {
+          gridWrap.innerHTML = `<div style="font-size:11.5px;color:#94A3B8;padding:8px;">No candidates found. Try typing a 2-word search like “Helsinki tram”.</div>`;
+          return;
+        }
+        gridWrap.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:11px;font-weight:600;color:#7DD3FC;">Tap any photo to apply (${cands.length} found)</span>
+            <button type="button" id="btn-close-photo-picker" class="btn btn-ghost btn-xs" style="padding:2px 6px;font-size:11px;">✕</button>
+          </div>
+          <div class="photo-picker-grid">
+            ${cands.map((c, idx) => `
+              <button type="button" class="photo-picker-card" data-cand-idx="${idx}" title="${esc(c.title)} — ${esc(c.credit_string)}">
+                <img src="${esc(c.thumb_url)}" alt="${esc(c.title)}" loading="lazy" />
+                <div class="photo-picker-meta">${esc(c.photographer)} · ${c.width}×${c.height}</div>
+              </button>
+            `).join("")}
+          </div>`;
+        document.getElementById("btn-close-photo-picker")?.addEventListener("click", () => gridWrap.classList.add("hidden"));
+        gridWrap.querySelectorAll(".photo-picker-card").forEach((card) => {
+          card.addEventListener("click", async () => {
+            const idx = Number(card.getAttribute("data-cand-idx"));
+            const chosen = cands[idx];
+            if (!chosen) return;
+            card.style.opacity = "0.5";
+            card.disabled = true;
+            try {
+              const selRes = await fetch("/api/package/select-photo", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ package_id: pkgId, candidate: chosen }),
+              });
+              const selData = await selRes.json();
+              if (!selRes.ok) throw new Error(selData.error || "Failed to apply photo");
+              try { localStorage.removeItem(`ilf_d1_photo_${pkgId}`); } catch (_) {}
+              gridWrap.classList.add("hidden");
+              if (typeof window.loadPackage === "function") await window.loadPackage(pkgId);
+              if (typeof window.showToast === "function") window.showToast(`Applied photo by ${chosen.photographer} (auto-compressed).`, "success");
+            } catch (e) {
+              card.style.opacity = "1";
+              card.disabled = false;
+              if (typeof window.showToast === "function") window.showToast(e.message || "Could not apply photo.", "warning");
+            }
+          });
+        });
+      } catch (e) {
+        gridWrap.innerHTML = `<div style="font-size:11.5px;color:#FCA5A5;padding:8px;">${esc(e.message || "Error loading photos.")}</div>`;
+      } finally {
+        pickBtn.disabled = false;
+        pickBtn.textContent = origTxt;
+      }
+    });
+  }
+
+  // 2. Side-by-Side Finnish Source Reader Modal
+  const srcBtn = document.getElementById("btn-view-source-reader");
+  const srcBackdrop = document.getElementById("source-reader-backdrop");
+  const srcBody = document.getElementById("source-reader-body");
+  const closeSrc = () => srcBackdrop?.classList.add("hidden");
+  document.getElementById("btn-close-source-reader")?.addEventListener("click", closeSrc);
+  srcBackdrop?.addEventListener("click", closeSrc);
+
+  srcBtn?.addEventListener("click", async () => {
+    const pkgId = window.currentPackageId || (typeof currentPackageId !== "undefined" ? currentPackageId : null);
+    if (!pkgId || !srcBackdrop || !srcBody) return;
+    srcBackdrop.classList.remove("hidden");
+    srcBody.innerHTML = `<div style="color:#94A3B8;padding:18px 0;text-align:center;">Extracting facts & paragraphs from linked Finnish sources…</div>`;
+    try {
+      const res = await fetch("/api/package/source-reader", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ package_id: pkgId }),
+      });
+      const data = await res.json();
+      const sources = data.sources || [];
+      if (!sources.length) {
+        srcBody.innerHTML = `<div style="color:#94A3B8;">No external source links attached to this draft yet. Add a Yle / HS / Traficom URL in Sources to read it here.</div>`;
+        return;
+      }
+      srcBody.innerHTML = sources.map((s) => `
+        <div style="margin-bottom:14px;padding:12px;border-radius:10px;background:rgba(5,9,18,0.85);border:1px solid rgba(255,255,255,0.07);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="color:#F8FAFC;font-size:0.84rem;">${esc(s.label)}</strong>
+            <a href="${esc(s.url)}" target="_blank" rel="noopener" style="font-size:11px;color:#38BDF8;text-decoration:none;">Open Link ↗</a>
+          </div>
+          <div style="white-space:pre-wrap;color:#CBD5E1;font-size:0.8rem;line-height:1.55;">${esc(s.excerpt)}</div>
+        </div>
+      `).join("");
+    } catch (e) {
+      srcBody.innerHTML = `<div style="color:#FCA5A5;">${esc(e.message || "Could not load sources.")}</div>`;
+    }
+  });
+
+  // 3. Live ilovefinland.net Auto-Internal Links Inserter
+  const linksBtn = document.getElementById("btn-auto-internal-links");
+  linksBtn?.addEventListener("click", async () => {
+    const pkgId = window.currentPackageId || (typeof currentPackageId !== "undefined" ? currentPackageId : null);
+    if (!pkgId) return;
+    const origTxt = linksBtn.textContent;
+    linksBtn.disabled = true;
+    linksBtn.textContent = "Finding…";
+    try {
+      const hl = document.getElementById("wp-field-headline")?.value?.trim() || "";
+      const res = await fetch("/api/package/internal-links", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ package_id: pkgId, headline: hl }),
+      });
+      const data = await res.json();
+      const found = data.links || [];
+      if (!found.length) {
+        if (typeof window.showToast === "function") window.showToast("No matching live ilovefinland.net articles found for this topic.", "warning");
+        return;
+      }
+      const bodyEl = document.getElementById("wp-field-body");
+      if (bodyEl) {
+        const blockHtml = `<p><strong>Read also on ILoveFinland:</strong></p><ul>${found.slice(0, 3).map((l) => `<li><a href="${esc(l.url)}">${esc(l.title)}</a></li>`).join("")}</ul>`;
+        bodyEl.insertAdjacentHTML("beforeend", blockHtml);
+        bodyEl.dispatchEvent(new Event("input", { bubbles: true }));
+        if (typeof window.showToast === "function") window.showToast(`Inserted ${Math.min(3, found.length)} live ilovefinland.net internal links. Click Save to keep.`, "success");
+      }
+    } catch (e) {
+      if (typeof window.showToast === "function") window.showToast(e.message || "Could not fetch internal links.", "warning");
+    } finally {
+      linksBtn.disabled = false;
+      linksBtn.textContent = origTxt;
+    }
+  });
+
+  // 4. Channel Publishing Checklist (WP · IG · Story · FB · Reel)
+  const getChKey = (pid) => `ilf_channels_${pid}`;
+  const loadChannels = (pid) => {
+    try { return JSON.parse(localStorage.getItem(getChKey(pid)) || "{}"); } catch (_) { return {}; }
+  };
+  const saveChannels = (pid, obj) => {
+    try { localStorage.setItem(getChKey(pid), JSON.stringify(obj)); } catch (_) {}
+  };
+  const syncChannelPills = () => {
+    const pid = window.currentPackageId || (typeof currentPackageId !== "undefined" ? currentPackageId : null);
+    if (!pid) return;
+    const state = loadChannels(pid);
+    document.querySelectorAll("#pkg-channel-checklist .channel-pill").forEach((pill) => {
+      const ch = pill.getAttribute("data-ch");
+      pill.classList.toggle("is-done", !!state[ch]);
+    });
+  };
+  document.querySelectorAll("#pkg-channel-checklist .channel-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const pid = window.currentPackageId || (typeof currentPackageId !== "undefined" ? currentPackageId : null);
+      if (!pid) return;
+      const ch = pill.getAttribute("data-ch");
+      const state = loadChannels(pid);
+      state[ch] = !state[ch];
+      saveChannels(pid, state);
+      syncChannelPills();
+    });
+  });
+  window.markChannelDone = (ch) => {
+    const pid = window.currentPackageId || (typeof currentPackageId !== "undefined" ? currentPackageId : null);
+    if (!pid) return;
+    const state = loadChannels(pid);
+    state[ch] = true;
+    saveChannels(pid, state);
+    syncChannelPills();
+  };
+  setInterval(syncChannelPills, 1500);
+
+  // 5. Today's Top 5 Newsroom Strip inside Article Suggestions
+  const renderTop5Strip = async () => {
+    const strip = document.getElementById("ideas-top5-strip");
+    if (!strip || strip.dataset.loaded === "1") return;
+    try {
+      const res = await fetch("/api/ideas?limit=40", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : (data.ideas || data.items || []);
+      if (!list.length) return;
+      const ranked = [...list]
+        .sort((a, b) => ((Number(b.source_count || 1) * 20 + Number(b.relevance_score || 50)) - (Number(a.source_count || 1) * 20 + Number(a.relevance_score || 50))))
+        .slice(0, 5);
+      strip.dataset.loaded = "1";
+      strip.classList.remove("hidden");
+      strip.innerHTML = `
+        <div class="newsroom-top5-head">
+          <div style="font-size:11.5px;font-weight:700;color:#7DD3FC;letter-spacing:0.04em;text-transform:uppercase;">Today's Top 5 for ILoveFinland</div>
+          <span style="font-size:11px;color:#64748B;">Ranked by multi-outlet Finnish coverage</span>
+        </div>
+        <div class="newsroom-top5-grid">
+          ${ranked.map((item, idx) => `
+            <div class="newsroom-top5-card">
+              <div>
+                <div style="font-size:10px;color:#38BDF8;font-weight:700;margin-bottom:4px;">#${idx + 1} · ${esc(item.section || "News")}${item.source_count > 1 ? ` · ${item.source_count} outlets` : ""}</div>
+                <div class="newsroom-top5-title">${esc(item.title || item.topic || "")}</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-xs btn-top5-write" data-title="${esc(item.title || item.topic || "")}" data-url="${esc(item.source_url || item.url || "")}" style="width:100%;height:26px;font-size:11px;font-weight:600;">Write Story</button>
+            </div>
+          `).join("")}
+        </div>`;
+      strip.querySelectorAll(".btn-top5-write").forEach((b) => {
+        b.addEventListener("click", () => {
+          const title = b.getAttribute("data-title") || "";
+          const url = b.getAttribute("data-url") || "";
+          const topicInp = document.getElementById("input-topic");
+          const linkInp = document.getElementById("input-links");
+          if (topicInp) topicInp.value = title;
+          if (linkInp && url) linkInp.value = url;
+          const createBtn = document.querySelector('[data-view="create"]');
+          if (createBtn) createBtn.click();
+        });
+      });
+    } catch (_) {}
+  };
+  document.querySelectorAll('[data-view="ideas"]').forEach((el) => {
+    el.addEventListener("click", () => setTimeout(renderTop5Strip, 350));
   });
 })();

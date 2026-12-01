@@ -781,6 +781,7 @@ def find_and_cache_wikimedia_photo(
             if not img_bytes or len(img_bytes) < 15000:
                 continue
 
+            img_bytes = _optimize_image_bytes(img_bytes, max_width=1400, quality=84)
             digest = match["digest"]
             fname = f"wiki_{digest}.jpg"
             uploads_dir.mkdir(parents=True, exist_ok=True)
@@ -824,3 +825,195 @@ def find_and_cache_wikimedia_photo(
             continue
 
     return None
+
+
+def _optimize_image_bytes(img_bytes: bytes, max_width: int = 1400, quality: int = 84) -> bytes:
+    """Compress & resize editorial images with Pillow ($0) for fast WordPress PageSpeed."""
+    try:
+        import io
+        from PIL import Image, ImageOps
+        with Image.open(io.BytesIO(img_bytes)) as im:
+            im = ImageOps.exif_transpose(im)
+            if im.mode not in ("RGB", "L"):
+                im = im.convert("RGB")
+            elif im.mode == "L":
+                im = im.convert("RGB")
+            w, h = im.size
+            if w > max_width:
+                new_h = max(1, int(round(h * (max_width / float(w)))))
+                im = im.resize((max_width, new_h), Image.Resampling.LANCZOS)
+            out = io.BytesIO()
+            im.save(out, format="JPEG", quality=quality, optimize=True, progressive=True)
+            compressed = out.getvalue()
+            if compressed and len(compressed) >= 8000:
+                return compressed
+    except Exception:
+        pass
+    return img_bytes
+
+
+def search_photo_candidates(
+    topic: str,
+    section: str = "",
+    category: str = "",
+    city: str = "",
+    summary: str = "",
+    exclude_ids: Optional[Sequence[str]] = None,
+    custom_query: str = "",
+    limit: int = 6,
+) -> List[Dict[str, Any]]:
+    """Return the top N relevance-scored CC-licensed photo candidates for visual picker UI ($0)."""
+    excluded = {str(x).strip() for x in (exclude_ids or []) if x}
+    blob = f"{topic} {summary}"
+    allow_historical = bool(re.search(r"\b(history|historical|archive|century|19[0-8]\d|18\d\d|war|independence 1917|heritage)\b", blob, re.I))
+    season_hint = ""
+    if re.search(r"\b(christmas|winter|snow|snowfall|frost|freezing|december|january|february|santa|aurora|light walk|lux helsinki|new year)\b", blob, re.I):
+        season_hint = "winter"
+    elif re.search(r"\b(summer|midsummer|juhannus|july|august|beach|heatwave)\b", blob, re.I):
+        season_hint = "summer"
+
+    queries, headline_kws, det_city = _build_search_queries(
+        topic=topic,
+        section=section,
+        category=category,
+        city=city,
+        summary=summary,
+        custom_query=custom_query,
+    )
+
+    if not custom_query:
+        raw_kws = _extract_keywords(topic)
+        if len(raw_kws) >= 2:
+            entity_2 = " ".join(raw_kws[:2])
+            if season_hint == "winter" and "winter" not in entity_2.lower():
+                queries.insert(0, f"{entity_2} winter")
+            if entity_2 not in queries:
+                queries.insert(1 if season_hint == "winter" else 0, entity_2)
+
+    scored_pool: List[Tuple[int, Dict[str, Any], str]] = []
+    seen_digests: Set[str] = set()
+
+    def _add(cand: Dict[str, Any], q_used: str) -> None:
+        d = cand["digest"]
+        if d in seen_digests:
+            return
+        if cand["id"] in excluded or f"/assets/uploads/wiki_{d}.jpg" in excluded:
+            return
+        seen_digests.add(d)
+        q_kws = [k.lower() for k in _extract_keywords(q_used)]
+        sc = _score_candidate(
+            cand,
+            headline_kws=headline_kws,
+            query_kws=q_kws,
+            det_city=det_city,
+            allow_historical=allow_historical,
+            season_hint=season_hint,
+        )
+        scored_pool.append((sc, cand, q_used))
+
+    # Tier 1: Wikipedia lead image
+    wiki_lead_q = custom_query.strip() if custom_query and custom_query.strip() else (
+        " ".join(_extract_keywords(topic)[:2]) if len(_extract_keywords(topic)) >= 2 else (queries[0] if queries else "")
+    )
+    if wiki_lead_q:
+        lead = _search_wikipedia_lead_photo(wiki_lead_q, allow_historical=allow_historical)
+        if lead:
+            _add(lead, wiki_lead_q)
+
+    # Tier 2: Wikimedia Commons
+    for idx, q in enumerate(queries[:3]):
+        try:
+            for c in _search_commons_candidates(q, allow_historical=allow_historical, timeout=5.0):
+                _add(c, q)
+            if len(scored_pool) >= limit * 2 and idx >= 1:
+                break
+        except Exception:
+            continue
+
+    # Tier 3: Openverse fallback if fewer than `limit` strong matches
+    if len(scored_pool) < limit and queries:
+        for c in _search_openverse_candidates(queries[0], allow_historical=allow_historical, timeout=5.0):
+            _add(c, queries[0])
+
+    scored_pool.sort(key=lambda item: item[0], reverse=True)
+    out: List[Dict[str, Any]] = []
+    for sc, cand, q_used in scored_pool[: max(1, min(limit, 12))]:
+        out.append({
+            "id": cand["id"],
+            "digest": cand["digest"],
+            "title": cand["title"],
+            "thumb_url": cand["download_url"],
+            "download_url": cand["download_url"],
+            "source_url": cand["source_url"],
+            "photographer": cand["photographer"],
+            "agency": cand.get("agency") or "Wikimedia Commons",
+            "licence": cand["licence"],
+            "credit_string": cand["credit_string"],
+            "width": cand["width"],
+            "height": cand["height"],
+            "relevance_score": sc,
+            "matched_query": q_used,
+        })
+    return out
+
+
+def cache_selected_photo(
+    candidate: Dict[str, Any],
+    topic: str,
+    uploads_dir: Path,
+    static_uploads_dir: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """Download, Pillow-compress, and cache a user-picked candidate photo ($0)."""
+    dl_url = str(candidate.get("download_url") or candidate.get("thumb_url") or "").strip()
+    if not dl_url or not dl_url.startswith(("http://", "https://")):
+        return None
+    try:
+        req = urllib.request.Request(dl_url, headers={"User-Agent": _USER_AGENT})
+        with urllib.request.urlopen(req, timeout=9.0) as resp:
+            raw_bytes = resp.read()
+        if not raw_bytes or len(raw_bytes) < 8000:
+            return None
+
+        img_bytes = _optimize_image_bytes(raw_bytes, max_width=1400, quality=84)
+        digest = str(candidate.get("digest") or hashlib.sha1(dl_url.encode("utf-8")).hexdigest()[:12])
+        fname = f"wiki_{digest}.jpg"
+        uploads_dir.mkdir(parents=True, exist_ok=True)
+        (uploads_dir / fname).write_bytes(img_bytes)
+
+        if static_uploads_dir and static_uploads_dir.resolve() != uploads_dir.resolve():
+            try:
+                static_uploads_dir.mkdir(parents=True, exist_ok=True)
+                (static_uploads_dir / fname).write_bytes(img_bytes)
+            except Exception:
+                pass
+
+        rel_url = f"/assets/uploads/{fname}"
+        clean_topic = (topic or "Finland").strip()
+        size_mb = round(len(img_bytes) / (1024 * 1024), 2)
+        w = int(candidate.get("width") or 1200)
+        h = int(candidate.get("height") or 800)
+
+        return {
+            "id": str(candidate.get("id") or f"wiki-{digest}"),
+            "title": str(candidate.get("title") or clean_topic[:100]),
+            "url": rel_url,
+            "download_jpeg": rel_url,
+            "download_png": rel_url,
+            "download_webp": "",
+            "file_size_mb": max(size_mb, 0.05),
+            "resolution": f"{w}×{h}",
+            "quality_score": 96,
+            "relevance_score": int(candidate.get("relevance_score") or 50),
+            "matched_query": str(candidate.get("matched_query") or ""),
+            "photographer": str(candidate.get("photographer") or "Wikimedia Commons Contributor"),
+            "agency": str(candidate.get("agency") or "Wikimedia Commons"),
+            "source_url": str(candidate.get("source_url") or dl_url),
+            "licence": str(candidate.get("licence") or "CC BY-SA (Wikimedia Commons)"),
+            "credit_string": str(candidate.get("credit_string") or "Photo: Wikimedia Commons"),
+            "alt_text": f"{clean_topic[:110]} — Finland",
+            "caption": clean_topic[:120],
+            "status": "cleared",
+            "data_label": "live_real",
+        }
+    except Exception:
+        return None

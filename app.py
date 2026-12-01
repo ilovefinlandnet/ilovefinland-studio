@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "152.1",
+                    "app_version": "153.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -2836,6 +2836,148 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     "lead_paragraph": rewritten.get("lead_paragraph") or cur_lead,
                     "mode": rewritten.get("mode") or "openai",
                 })
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/package/photo-candidates":
+            pkg_id = int(body.get("package_id", 0))
+            custom_query = str(body.get("custom_query") or "").strip()
+            limit = int(body.get("limit") or 6)
+            try:
+                cur_bundle = get_package_bundle(pkg_id, db_path=db_path)
+                if not cur_bundle:
+                    self._send_json({"error": f"Package {pkg_id} not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                cur_v = int(body.get("version") or cur_bundle["package"].get("current_version") or 1)
+                ver_obj = next((v for v in cur_bundle.get("versions", []) if v.get("version") == cur_v), cur_bundle.get("versions", [])[-1])
+                art = ver_obj.get("article") or {}
+                topic_str = (art.get("headline") or cur_bundle["package"].get("title") or "Finland").strip()
+                import wikimedia_photo_finder
+                candidates = wikimedia_photo_finder.search_photo_candidates(
+                    topic=topic_str,
+                    section=art.get("section") or "",
+                    category=art.get("category") or "",
+                    city=art.get("city_location") or "",
+                    summary=art.get("short_description") or "",
+                    custom_query=custom_query,
+                    limit=max(1, min(limit, 8)),
+                )
+                self._send_json({"ok": True, "candidates": candidates})
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/package/select-photo":
+            pkg_id = int(body.get("package_id", 0))
+            candidate = body.get("candidate") or {}
+            try:
+                cur_bundle = get_package_bundle(pkg_id, db_path=db_path)
+                if not cur_bundle:
+                    self._send_json({"error": f"Package {pkg_id} not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                cur_v = int(body.get("version") or cur_bundle["package"].get("current_version") or 1)
+                ver_obj = next((v for v in cur_bundle.get("versions", []) if v.get("version") == cur_v), cur_bundle.get("versions", [])[-1])
+                art = ver_obj.get("article") or {}
+                topic_str = (art.get("headline") or cur_bundle["package"].get("title") or "Finland").strip()
+                import wikimedia_photo_finder
+                from pathlib import Path as _Path
+                uploads_dir = _Path(resolve_uploads_dir())
+                static_uploads = _Path(STATIC_DIR) / "assets" / "uploads"
+                cached = wikimedia_photo_finder.cache_selected_photo(
+                    candidate=candidate,
+                    topic=topic_str,
+                    uploads_dir=uploads_dir,
+                    static_uploads_dir=static_uploads,
+                )
+                if not cached or not cached.get("url"):
+                    self._send_json({"error": "Could not download the selected photo. Try another thumbnail."}, status=HTTPStatus.BAD_REQUEST)
+                    return
+                updated_bundle = upload_featured_image(pkg_id, image_data=cached, author=user, db_path=db_path)
+                updated_bundle["featured_image"] = cached
+                updated_bundle["integrations"] = INTEGRATIONS_STATUS
+                self._send_json(updated_bundle)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/package/source-reader":
+            pkg_id = int(body.get("package_id", 0))
+            try:
+                cur_bundle = get_package_bundle(pkg_id, db_path=db_path)
+                if not cur_bundle:
+                    self._send_json({"error": f"Package {pkg_id} not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                cur_v = int(body.get("version") or cur_bundle["package"].get("current_version") or 1)
+                ver_obj = next((v for v in cur_bundle.get("versions", []) if v.get("version") == cur_v), cur_bundle.get("versions", [])[-1])
+                art = ver_obj.get("article") or {}
+                raw_sources = art.get("sources") or []
+                import openai_client
+                extracted_sources = []
+                for s in raw_sources[:3]:
+                    if isinstance(s, dict):
+                        s_url = str(s.get("url") or "").strip()
+                        s_label = str(s.get("label") or s_url).strip()
+                    else:
+                        s_url = str(s).strip()
+                        s_label = s_url
+                    if not s_url.startswith("http"):
+                        continue
+                    excerpt = openai_client._fetch_source_article_excerpt(s_url, max_chars=2600)
+                    extracted_sources.append({
+                        "label": s_label,
+                        "url": s_url,
+                        "excerpt": excerpt or "Could not extract article text automatically (paywalled or JS-only page). Open the link directly to verify.",
+                    })
+                self._send_json({"ok": True, "sources": extracted_sources})
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/package/internal-links":
+            pkg_id = int(body.get("package_id", 0))
+            try:
+                cur_bundle = get_package_bundle(pkg_id, db_path=db_path)
+                if not cur_bundle:
+                    self._send_json({"error": f"Package {pkg_id} not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                cur_v = int(body.get("version") or cur_bundle["package"].get("current_version") or 1)
+                ver_obj = next((v for v in cur_bundle.get("versions", []) if v.get("version") == cur_v), cur_bundle.get("versions", [])[-1])
+                art = ver_obj.get("article") or {}
+                hl = str(body.get("headline") or art.get("headline") or cur_bundle["package"].get("title") or "").strip()
+                import html as _html, re as _re, urllib.parse as _up, urllib.request as _ur
+                stop = {"the", "and", "for", "with", "from", "that", "this", "into", "over", "after", "finland", "finnish", "new", "2025", "2026", "how", "why", "what", "where", "when"}
+                words = [w for w in _re.findall(r"[A-Za-zäöåÄÖÅ]{4,}", hl) if w.lower() not in stop]
+                query_str = " ".join(words[:3]) or "Finland"
+                wp_base = (os.environ.get("WP_BASE_URL") or "https://ilovefinland.net").rstrip("/")
+                found_links = []
+                for q_try in (query_str, words[0] if words else "Helsinki"):
+                    if len(found_links) >= 4:
+                        break
+                    api_url = f"{wp_base}/wp-json/wp/v2/posts?search={_up.quote(q_try)}&per_page=6&_fields=id,title,link,date"
+                    try:
+                        req = _ur.Request(api_url, headers={"User-Agent": "ILoveFinlandStudio/2.1"})
+                        with _ur.urlopen(req, timeout=5.5) as resp:
+                            posts = json.loads(resp.read().decode("utf-8"))
+                        for p in posts:
+                            p_title = _html.unescape(str((p.get("title") or {}).get("rendered") or "")).strip()
+                            p_url = str(p.get("link") or "").strip()
+                            if not p_title or not p_url:
+                                continue
+                            if p_title.lower() == hl.lower():
+                                continue
+                            if any(x["url"] == p_url for x in found_links):
+                                continue
+                            found_links.append({
+                                "title": p_title,
+                                "url": p_url,
+                                "date": str(p.get("date") or "")[:10],
+                            })
+                            if len(found_links) >= 5:
+                                break
+                    except Exception:
+                        continue
+                self._send_json({"ok": True, "query": query_str, "links": found_links})
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
             return
