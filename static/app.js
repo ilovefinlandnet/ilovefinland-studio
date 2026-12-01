@@ -10428,7 +10428,8 @@ ${content}`;
       const btn = $("btn-rewrite-news-style");
       const hlEl = $("wp-field-headline");
       const dekEl = $("wp-field-dek");
-      const bodyEl = $("wp-field-body");
+      const bodyEl = $("article-body-visual");
+      const codeEl = $("wp-code-textarea");
       const origText = btn ? btn.textContent : "News Style";
       if (btn) {
         btn.disabled = true;
@@ -10465,6 +10466,7 @@ ${content}`;
             firstPNode.textContent = res.lead_paragraph;
             bodyEl.dispatchEvent(new Event("input", { bubbles: true }));
           }
+          if (codeEl) codeEl.value = bodyEl.innerHTML;
         }
         showToast("Rewritten in active Finnish-news reporting style. Click Save to keep.", "success");
       } catch (err) {
@@ -11379,13 +11381,18 @@ ${content}`;
         if (typeof window.showToast === "function") window.showToast("No matching live ilovefinland.net articles found for this topic.", "warning");
         return;
       }
-      const bodyEl = document.getElementById("wp-field-body");
+      const bodyEl = document.getElementById("article-body-visual");
+      const codeEl = document.getElementById("wp-code-textarea");
+      const blockHtml = `<p><strong>Read also on ILoveFinland:</strong></p><ul>${found.slice(0, 3).map((l) => `<li><a href="${esc(l.url)}">${esc(l.title)}</a></li>`).join("")}</ul>`;
       if (bodyEl) {
-        const blockHtml = `<p><strong>Read also on ILoveFinland:</strong></p><ul>${found.slice(0, 3).map((l) => `<li><a href="${esc(l.url)}">${esc(l.title)}</a></li>`).join("")}</ul>`;
         bodyEl.insertAdjacentHTML("beforeend", blockHtml);
         bodyEl.dispatchEvent(new Event("input", { bubbles: true }));
-        if (typeof window.showToast === "function") window.showToast(`Inserted ${Math.min(3, found.length)} live ilovefinland.net internal links. Click Save to keep.`, "success");
       }
+      if (codeEl) {
+        codeEl.value = (codeEl.value || "") + "\n" + blockHtml;
+        codeEl.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (typeof window.showToast === "function") window.showToast(`Inserted ${Math.min(3, found.length)} live ilovefinland.net internal links. Click Save to keep.`, "success");
     } catch (e) {
       if (typeof window.showToast === "function") window.showToast(e.message || "Could not fetch internal links.", "warning");
     } finally {
@@ -11437,7 +11444,7 @@ ${content}`;
     const strip = document.getElementById("ideas-top5-strip");
     if (!strip || strip.dataset.loaded === "1") return;
     try {
-      const res = await fetch("/api/ideas?limit=40", { credentials: "same-origin" });
+      const res = await fetch("/api/calendar/plan", { credentials: "same-origin" });
       if (!res.ok) return;
       const data = await res.json();
       const list = Array.isArray(data) ? data : (data.ideas || data.items || []);
