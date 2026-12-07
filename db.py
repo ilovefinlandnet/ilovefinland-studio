@@ -4773,6 +4773,18 @@ def sync_live_news_plan_ideas(db_path: str = DB_PATH) -> None:
             except sqlite3.OperationalError:
                 pass
 
+            # Auto-prune stale un-converted suggestions older than 14 days to keep Neon DB slim & fast (v154.0)
+            try:
+                conn.execute(
+                    """
+                    DELETE FROM plan_ideas
+                    WHERE status = 'suggested'
+                      AND created_at < datetime('now', '-14 days')
+                    """
+                )
+            except Exception:
+                pass
+
             # Keep official City of Helsinki Events cleanly categorized under Events -> Culture & Events
             conn.execute(
                 """
