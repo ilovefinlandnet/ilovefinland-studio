@@ -4743,6 +4743,131 @@ def _parse_sources_json(raw_json: Optional[str], fallback_outlet: str = "", fall
     return sources
 
 
+def prune_and_merge_plan_ideas(db_path: str = DB_PATH, max_active: int = 120) -> Dict[str, int]:
+    """Keep Article Suggestions a crisp, deduplicated <=120-story English newsroom queue (v157.0).
+
+    - News suggestions older than 48 hours auto-expire.
+    - Events / Guide / Travel / Food / Things to Do older than 7 days auto-expire.
+    - Same-story duplicates (especially after English translation) merge into ONE enriched card.
+    - Hard cap at `max_active` (120) highest-signal stories so Neon DB stays fast & slim.
+    """
+    conn = get_connection(db_path)
+    removed_old = 0
+    merged_dups = 0
+    trimmed_cap = 0
+    try:
+        # 1. Age-based expiry (48h for News, 7d for all other sections)
+        c1 = conn.execute(
+            """
+            DELETE FROM plan_ideas
+            WHERE status = 'suggested'
+              AND LOWER(COALESCE(section, 'news')) = 'news'
+              AND created_at < datetime('now', '-48 hours')
+            """
+        )
+        removed_old += int(c1.rowcount or 0)
+
+        c2 = conn.execute(
+            """
+            DELETE FROM plan_ideas
+            WHERE status = 'suggested'
+              AND LOWER(COALESCE(section, 'news')) != 'news'
+              AND created_at < datetime('now', '-7 days')
+            """
+        )
+        removed_old += int(c2.rowcount or 0)
+
+        # 2. Post-translation duplicate merge across remaining active suggestions
+        rows = conn.execute(
+            """
+            SELECT id, title, section, outlet, source_url, sources_json, priority_rank, is_breaking, created_at
+            FROM plan_ideas
+            WHERE status = 'suggested'
+            ORDER BY id DESC
+            """
+        ).fetchall()
+
+        stop = {"the", "and", "for", "with", "from", "that", "this", "finland", "finnish", "helsinki", "news", "report", "reports", "says", "after", "over", "into", "about", "new", "2025", "2026", "2027"}
+        kept: List[Dict[str, Any]] = []
+        ids_to_delete: List[int] = []
+
+        for r in rows:
+            rid = int(r["id"])
+            title = str(r["title"] or "").strip()
+            toks = {w for w in re.findall(r"[a-zäöå]{4,}", title.lower()) if w not in stop}
+            srcs = _parse_sources_json(r["sources_json"], r["outlet"] or "", r["source_url"] or "", title)
+            matched_parent = None
+
+            if len(toks) >= 2:
+                for k in kept:
+                    if not k["tokens"]:
+                        continue
+                    overlap = len(toks & k["tokens"]) / max(1, min(len(toks), len(k["tokens"])))
+                    if overlap >= 0.58:
+                        matched_parent = k
+                        break
+
+            if matched_parent is not None:
+                # Merge sources into parent card and drop duplicate row
+                existing_urls = {s.get("url") for s in matched_parent["sources"] if s.get("url")}
+                existing_outlets = {str(s.get("outlet") or "").lower() for s in matched_parent["sources"]}
+                changed = False
+                for s in srcs:
+                    u = s.get("url")
+                    o = str(s.get("outlet") or "").lower()
+                    if (u and u not in existing_urls) or (o and o not in existing_outlets):
+                        matched_parent["sources"].append(s)
+                        if u:
+                            existing_urls.add(u)
+                        if o:
+                            existing_outlets.add(o)
+                        changed = True
+                if changed:
+                    matched_parent["dirty"] = True
+                ids_to_delete.append(rid)
+                merged_dups += 1
+            else:
+                kept.append({
+                    "id": rid,
+                    "title": title,
+                    "section": str(r["section"] or "News"),
+                    "tokens": toks,
+                    "sources": srcs,
+                    "priority_rank": int(r["priority_rank"] or 2),
+                    "is_breaking": int(r["is_breaking"] or 0),
+                    "dirty": False,
+                })
+
+        for k in kept:
+            if k["dirty"]:
+                outlets_str = ", ".join(dict.fromkeys(str(s.get("outlet") or "") for s in k["sources"] if s.get("outlet")))
+                conn.execute(
+                    "UPDATE plan_ideas SET sources_json = ?, outlet = ? WHERE id = ?",
+                    (json.dumps(k["sources"], ensure_ascii=False), outlets_str[:220], k["id"]),
+                )
+
+        if ids_to_delete:
+            conn.executemany("DELETE FROM plan_ideas WHERE id = ?", [(i,) for i in ids_to_delete])
+
+        # 3. Hard cap at max_active (120) highest-signal stories (multi-outlet heat + recency)
+        if len(kept) > max_active:
+            kept.sort(
+                key=lambda x: (len(x["sources"]) * 25 + (15 if x["is_breaking"] else 0) + (5 if x["section"] != "News" else 0), x["id"]),
+                reverse=True,
+            )
+            drop_ids = [x["id"] for x in kept[max_active:]]
+            if drop_ids:
+                conn.executemany("DELETE FROM plan_ideas WHERE id = ?", [(i,) for i in drop_ids])
+                trimmed_cap = len(drop_ids)
+
+        conn.commit()
+    except Exception:
+        pass
+    finally:
+        conn.close()
+    return {"removed_old": removed_old, "merged_dups": merged_dups, "trimmed_cap": trimmed_cap}
+
+
 def sync_live_news_plan_ideas(db_path: str = DB_PATH) -> None:
     """Sync today's live breaking news across 12+ Finnish & Nordic outlets into plan_ideas.
 
@@ -4773,15 +4898,10 @@ def sync_live_news_plan_ideas(db_path: str = DB_PATH) -> None:
             except sqlite3.OperationalError:
                 pass
 
-            # Auto-prune stale un-converted suggestions older than 14 days to keep Neon DB slim & fast (v154.0)
+            # Keep queue slim & deduplicated (48h News, 7d Events/Lifestyle, max 120 active)
+            conn.commit()
             try:
-                conn.execute(
-                    """
-                    DELETE FROM plan_ideas
-                    WHERE status = 'suggested'
-                      AND created_at < datetime('now', '-14 days')
-                    """
-                )
+                prune_and_merge_plan_ideas(db_path=db_path, max_active=120)
             except Exception:
                 pass
 

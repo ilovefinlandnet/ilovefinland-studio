@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "156.0",
+                    "app_version": "157.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -731,26 +731,22 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/calendar/plan":
-                # v154.0: Auto-prune stale (>14d) suggested ideas & ensure Top 5 headlines are always English
+                # v157.0: Keep a crisp <=120-story rolling queue (48h News, 7d Events/Lifestyle) + post-translation merge
                 try:
-                    import re as _re, sqlite3 as _sq
-                    _c = _sq.connect(db_path)
-                    _c.execute("DELETE FROM plan_ideas WHERE status = 'suggested' AND created_at < datetime('now', '-14 days')")
-                    _c.commit()
-                    _c.close()
+                    import db as _db_mod
+                    _db_mod.prune_and_merge_plan_ideas(db_path=db_path, max_active=120)
                 except Exception:
                     pass
                 ideas_list = get_weekly_plan(db_path=db_path)
                 try:
                     import re as _re, sqlite3 as _sq, live_sources as _ls
-                    _fi_re = _re.compile(r"[äöåÄÖÅ]|\b(kuolleet|käänne|jääväsi|vuotiaana|suomen|suomessa|poliisi|hallitus|eduskunta|kertoo|mukaan|ilmoitti|arvioi|itsensä|uutiset|kaupunki|mies|nainen|lapsi|kuoli|loukkaantui|varoitetaan|maailma|kotona|tapahtuma|näyttely|konsertti|avoin|uusi|uudet|helsingin|tampereen|turun|oulun|espoon|vantaan)\b", _re.I)
+                    _fi_re = _re.compile(r"[äöåÄÖÅ]|\b(kuolleet|käänne|jääväsi|vuotiaana|suomen|suomessa|poliisi|hallitus|eduskunta|kertoo|mukaan|ilmoitti|arvioi|itsensä|uutiset|kaupunki|mies|nainen|lapsi|kuoli|loukkaantui|varoitetaan|maailma|kotona|tapahtuma|näyttely|konsertti|avoin|uusi|uudet|helsingin|tampereen|turun|oulun|espoon|vantaan|pojat|tekevät|taas|uutta|tappion)\b", _re.I)
                     top_ranked = sorted(
                         ideas_list,
                         key=lambda x: (int(x.get("source_count") or 1) * 20 + int(x.get("relevance_score") or 50)),
                         reverse=True,
-                    )[:10]
-                    # Also include the first 30 newest visible items so the user never sees untranslated Finnish
-                    visible_slice = top_ranked + ideas_list[:30]
+                    )[:15]
+                    visible_slice = top_ranked + ideas_list[:45]
                     fi_items = []
                     seen_ids = set()
                     for item in visible_slice:
@@ -762,7 +758,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                         if t and _fi_re.search(t):
                             fi_items.append(item)
                     if fi_items:
-                        batch_map = _ls.batch_translate_finnish_headlines([str(x.get("title") or "").strip() for x in fi_items[:35]], max_batch=35)
+                        batch_map = _ls.batch_translate_finnish_headlines([str(x.get("title") or "").strip() for x in fi_items[:45]], max_batch=45)
                         _updates = []
                         for item in fi_items:
                             orig_t = str(item.get("title") or "").strip()
@@ -776,6 +772,10 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                             _c2.executemany("UPDATE plan_ideas SET title = ? WHERE id = ?", _updates)
                             _c2.commit()
                             _c2.close()
+                            # Re-merge any duplicates that now match after English translation
+                            import db as _db_mod
+                            _db_mod.prune_and_merge_plan_ideas(db_path=db_path, max_active=120)
+                            ideas_list = get_weekly_plan(db_path=db_path)
                 except Exception:
                     pass
                 self._send_json({
