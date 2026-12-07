@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "154.0",
+                    "app_version": "155.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -743,26 +743,39 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 ideas_list = get_weekly_plan(db_path=db_path)
                 try:
                     import re as _re, sqlite3 as _sq, live_sources as _ls
-                    _fi_re = _re.compile(r"[äöåÄÖÅ]|\b(kuolleet|käänne|jääväsi|vuotiaana|suomen|suomessa|poliisi|hallitus|eduskunta|kertoo|mukaan|ilmoitti|arvioi|itsensä|uutiset|kaupunki|mies|nainen|lapsi|kuoli|loukkaantui|varoitetaan)\b", _re.I)
+                    _fi_re = _re.compile(r"[äöåÄÖÅ]|\b(kuolleet|käänne|jääväsi|vuotiaana|suomen|suomessa|poliisi|hallitus|eduskunta|kertoo|mukaan|ilmoitti|arvioi|itsensä|uutiset|kaupunki|mies|nainen|lapsi|kuoli|loukkaantui|varoitetaan|maailma|kotona|tapahtuma|näyttely|konsertti|avoin|uusi|uudet|helsingin|tampereen|turun|oulun|espoon|vantaan)\b", _re.I)
                     top_ranked = sorted(
                         ideas_list,
                         key=lambda x: (int(x.get("source_count") or 1) * 20 + int(x.get("relevance_score") or 50)),
                         reverse=True,
-                    )[:6]
-                    _updates = []
-                    for item in top_ranked:
+                    )[:10]
+                    # Also include the first 30 newest visible items so the user never sees untranslated Finnish
+                    visible_slice = top_ranked + ideas_list[:30]
+                    fi_items = []
+                    seen_ids = set()
+                    for item in visible_slice:
+                        iid = item.get("id")
+                        if iid in seen_ids:
+                            continue
+                        seen_ids.add(iid)
                         t = str(item.get("title") or "").strip()
                         if t and _fi_re.search(t):
-                            en_t = _ls._translate_finnish_headline_to_english(t)
-                            if en_t and en_t != t:
+                            fi_items.append(item)
+                    if fi_items:
+                        batch_map = _ls.batch_translate_finnish_headlines([str(x.get("title") or "").strip() for x in fi_items[:35]], max_batch=35)
+                        _updates = []
+                        for item in fi_items:
+                            orig_t = str(item.get("title") or "").strip()
+                            en_t = batch_map.get(orig_t)
+                            if en_t and en_t != orig_t:
                                 item["title"] = en_t
                                 if item.get("id"):
                                     _updates.append((en_t, int(item["id"])))
-                    if _updates:
-                        _c2 = _sq.connect(db_path)
-                        _c2.executemany("UPDATE plan_ideas SET title = ? WHERE id = ?", _updates)
-                        _c2.commit()
-                        _c2.close()
+                        if _updates:
+                            _c2 = _sq.connect(db_path)
+                            _c2.executemany("UPDATE plan_ideas SET title = ? WHERE id = ?", _updates)
+                            _c2.commit()
+                            _c2.close()
                 except Exception:
                     pass
                 self._send_json({

@@ -790,6 +790,83 @@ def _translate_finnish_headline_to_english(finnish_title: str) -> str:
     return finnish_title
 
 
+def batch_translate_finnish_headlines(titles: List[str], max_batch: int = 45) -> Dict[str, str]:
+    """Translate up to 45 Finnish headlines into crisp active-verb English news headlines in ONE fast JSON call."""
+    out: Dict[str, str] = {}
+    unique_pending: List[str] = []
+    seen = set()
+    for t in titles:
+        ts = (t or "").strip()
+        if not ts or len(ts) < 5 or ts in seen:
+            continue
+        seen.add(ts)
+        if ts in _TRANSLATION_CACHE and _TRANSLATION_CACHE[ts] != ts:
+            out[ts] = _TRANSLATION_CACHE[ts]
+        else:
+            unique_pending.append(ts)
+
+    if not unique_pending:
+        return out
+
+    try:
+        import env_loader
+        env_loader.load_env()
+    except Exception:
+        pass
+
+    key = os.environ.get("OPENAI_API_KEY", "").strip()
+    if not key or os.environ.get("ILF_DEMO_MODE") == "1":
+        return out
+
+    batch = unique_pending[:max_batch]
+    numbered = "\n".join(f"{i}: {t}" for i, t in enumerate(batch))
+    try:
+        req = urllib.request.Request(
+            "https://api.openai.com/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+                "User-Agent": USER_AGENT,
+            },
+            data=json.dumps({
+                "model": "gpt-4o-mini",
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are a senior English news editor for ILoveFinland.net (Yle News / BBC News style). "
+                            "Translate every numbered Finnish news/event headline into a concise, natural, active-verb English headline (7-14 words). "
+                            "Return strictly a JSON object mapping each string index ('0', '1', ...) to its English headline."
+                        ),
+                    },
+                    {"role": "user", "content": numbered},
+                ],
+                "temperature": 0.2,
+                "max_tokens": 1800,
+            }).encode("utf-8"),
+        )
+        with urllib.request.urlopen(req, timeout=12.0) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+            raw_json = res["choices"][0]["message"]["content"]
+            parsed = json.loads(raw_json)
+            if isinstance(parsed, dict):
+                for idx_str, en_val in parsed.items():
+                    try:
+                        idx = int(idx_str)
+                    except Exception:
+                        continue
+                    if 0 <= idx < len(batch) and isinstance(en_val, str):
+                        clean_en = en_val.strip().strip('"').strip("'")
+                        if len(clean_en) > 6:
+                            orig = batch[idx]
+                            _TRANSLATION_CACHE[orig] = clean_en
+                            out[orig] = clean_en
+    except Exception:
+        pass
+    return out
+
+
 def _normalize_news_company(outlet: str) -> str:
     """Map sub-feeds to their parent news company so 2 sub-feeds from the same publisher count as 1 source."""
     low = (outlet or "").lower().strip()
@@ -969,21 +1046,15 @@ def fetch_live_finnish_news(max_items: int = 120, timeout: float = 2.5) -> List[
             if batch:
                 items.extend(batch)
 
-    # Fast parallel translation for Finnish items needing translation (up to 18 newest)
+    # Fast single-request batch translation for Finnish items (up to 45 newest at once)
     untranslated = [i for i in items if i.get("needs_translation") and i["raw_title"] not in _TRANSLATION_CACHE]
     if untranslated:
-        to_translate = untranslated[:18]
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            futures = {pool.submit(_translate_finnish_headline_to_english, item["raw_title"]): item for item in to_translate}
-            for fut in futures:
-                try:
-                    item = futures[fut]
-                    res_trans = fut.result(timeout=2.2)
-                    if res_trans and res_trans != item["raw_title"]:
-                        item["title"] = res_trans
-                        item["source_claim"] = f"Finnish original: {item['raw_title']}. {item['description']}"
-                except Exception:
-                    pass
+        batch_map = batch_translate_finnish_headlines([x["raw_title"] for x in untranslated[:45]], max_batch=45)
+        for item in untranslated[:45]:
+            res_trans = batch_map.get(item["raw_title"])
+            if res_trans and res_trans != item["raw_title"]:
+                item["title"] = res_trans
+                item["source_claim"] = f"Finnish original: {item['raw_title']}. {item['description']}"
 
     # Check cached translations for any remaining items
     for item in items:

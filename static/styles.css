@@ -9288,3 +9288,9 @@ body,
     min-width: 0 !important;
   }
 }
+
+
+/* v155.0: Remove duplicate Editor's Top Picks Today box (unified into single Today's Top 5 bar at top) */
+#ideas-top-picks-wrap {
+  display: none !important;
+}
