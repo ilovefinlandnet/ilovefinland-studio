@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=155.0" />
+  <link rel="stylesheet" href="/styles.css?v=156.0" />
   <link rel="stylesheet" href="/reel-studio.css?v=55.0" />
   <link rel="stylesheet" href="/finnish-lab.css?v=126.0" />
   <link rel="icon" type="image/png" href="/assets/ilf-heart.png" />
@@ -2810,6 +2810,60 @@
 
         <!-- VIEW 7: CONNECTIONS & SECRETS -->
         <section id="view-connections" class="view hidden">
+          <!-- v156.0 Smart Autopilot & AI Vision Photo Gate ($0) -->
+          <div id="autopilot-settings-card" class="card" style="background:#070D19;border:1px solid rgba(56,189,248,0.22);border-radius:14px;padding:20px;margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.07);">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <h3 style="margin:0;font-size:1rem;font-weight:700;color:#F8FAFC;">Smart Autopilot &amp; AI Vision Photo Gate</h3>
+                  <span id="ap-status-badge" class="badge" style="font-size:11px;padding:2px 8px;background:rgba(16,185,129,0.16);color:#6EE7B7;border:1px solid rgba(16,185,129,0.35);">Active · $0</span>
+                </div>
+                <p style="margin:4px 0 0;font-size:12px;color:#94A3B8;">Rotates across all 6 website sections (News, Events, Guide, Travel, Food, Things to Do). Skips sensitive topics &amp; verifies every photo with AI Vision (≥ 8/10) so zero bad photos or clutter drafts pile up.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" id="btn-ap-run-now" class="btn btn-primary btn-sm" style="height:32px;padding:0 14px;font-size:12px;font-weight:600;">Run 1 Now</button>
+                <button type="button" id="btn-ap-toggle" class="btn btn-secondary btn-sm" style="height:32px;padding:0 12px;font-size:12px;font-weight:600;">Pause</button>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px;">
+              <div>
+                <label class="label-sm" for="ap-mode-select">Publishing Mode</label>
+                <select id="ap-mode-select" class="wp-select" style="height:34px;font-size:12px;">
+                  <option value="auto_publish">Safe Auto-Publish (0 Drafts)</option>
+                  <option value="review_queue">Max-3 Auto-Queue (48h auto-delete)</option>
+                </select>
+              </div>
+              <div>
+                <label class="label-sm" for="ap-cap-select">Daily Limit</label>
+                <select id="ap-cap-select" class="wp-select" style="height:34px;font-size:12px;">
+                  <option value="1">1 Post / Day</option>
+                  <option value="2" selected>2 Posts / Day (Recommended)</option>
+                  <option value="3">3 Posts / Day</option>
+                </select>
+              </div>
+              <div>
+                <label class="label-sm" for="ap-vision-select">AI Vision Minimum Score</label>
+                <select id="ap-vision-select" class="wp-select" style="height:34px;font-size:12px;">
+                  <option value="7">7 / 10 (Standard)</option>
+                  <option value="8" selected>8 / 10 (Strict — Recommended)</option>
+                  <option value="9">9 / 10 (Ultra Strict)</option>
+                </select>
+              </div>
+              <div style="display:flex;flex-direction:column;justify-content:center;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
+                <span style="font-size:10.5px;color:#64748B;text-transform:uppercase;font-weight:600;">Today · Next Section</span>
+                <span id="ap-meta-summary" style="font-size:12.5px;font-weight:700;color:#E2E8F0;margin-top:2px;">0 / 2 · Next: News</span>
+              </div>
+            </div>
+
+            <div id="ap-run-result" class="hidden" style="margin-bottom:12px;padding:10px 12px;border-radius:9px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28);font-size:12px;color:#E2E8F0;"></div>
+
+            <div style="font-size:11px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Recent Autopilot Activity</div>
+            <div id="ap-activity-log" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#94A3B8;">
+              Loading autopilot status…
+            </div>
+          </div>
+
           <div class="card" style="background:#082347;border:1px solid rgba(75, 137, 188, 0.28);border-radius:14px;padding:24px;">
             <div class="panel-header" style="border-bottom:1px solid rgba(75, 137, 188, 0.28);padding-bottom:14px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
               <div style="display:flex;align-items:center;gap:12px;">
@@ -3522,7 +3576,7 @@
   </div>
 
   <script src="/reel-studio.js?v=146.0"></script>
-  <script src="/app.js?v=153.1"></script>
+  <script src="/app.js?v=156.0"></script>
   <script src="/finnish-lab-db.js?v=82.0"></script>
   <script src="/finnish-lab-curriculum.js?v=82.0"></script>
   <script src="/finnish-a1-book.js?v=135.0"></script>

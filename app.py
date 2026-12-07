@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "155.0",
+                    "app_version": "156.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -791,6 +791,11 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
             if path == "/api/connections":
                 self._send_json({"connections": get_connections_catalog()})
+                return
+
+            if path == "/api/autopilot/status":
+                import autopilot_engine
+                self._send_json(autopilot_engine.get_status(db_path=db_path))
                 return
 
             if path == "/api/cloud-sync/status":
@@ -3025,6 +3030,52 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     except Exception:
                         continue
                 self._send_json({"ok": True, "query": query_str, "links": found_links})
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/autopilot/settings":
+            try:
+                import autopilot_engine
+                updated = autopilot_engine.update_settings(body, db_path=db_path)
+                self._send_json({"ok": True, "settings": updated})
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/autopilot/run":
+            try:
+                import autopilot_engine
+                req_secret = (self.headers.get("X-Autopilot-Secret") or body.get("secret") or "").strip()
+                env_secret = (os.environ.get("AUTOPILOT_SECRET") or "").strip()
+                is_cron = bool(env_secret and req_secret and req_secret == env_secret)
+                force_sec = str(body.get("section") or "").strip() or None
+                ignore_cap = bool(body.get("ignore_cap")) and not is_cron
+                res = autopilot_engine.run_autopilot_once(
+                    db_path=db_path,
+                    force_section=force_sec,
+                    ignore_cap=ignore_cap,
+                    author="ILF Smart Autopilot" if is_cron else (user or "ILF Editor"),
+                )
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/autopilot/unpublish":
+            try:
+                import autopilot_engine
+                wp_pid = int(body.get("wp_post_id") or 0)
+                log_id = body.get("log_id")
+                if not wp_pid:
+                    self._send_json({"error": "Missing wp_post_id"}, status=HTTPStatus.BAD_REQUEST)
+                    return
+                res = autopilot_engine.unpublish_autopilot_post(
+                    wp_post_id=wp_pid,
+                    log_id=int(log_id) if log_id else None,
+                    db_path=db_path,
+                )
+                self._send_json(res)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
             return

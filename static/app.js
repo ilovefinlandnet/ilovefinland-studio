@@ -11488,3 +11488,163 @@ ${content}`;
     el.addEventListener("click", () => setTimeout(renderTop5Strip, 350));
   });
 })();
+
+
+/* =========================================================================
+   v156.0 SMART AUTOPILOT & AI VISION PHOTO GATE UI CONTROLLER
+   ========================================================================= */
+(function initV156AutopilotUI() {
+  const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let apState = null;
+
+  const renderAutopilot = (data) => {
+    apState = data;
+    const s = data.settings || {};
+    const badge = document.getElementById("ap-status-badge");
+    const toggleBtn = document.getElementById("btn-ap-toggle");
+    const modeSel = document.getElementById("ap-mode-select");
+    const capSel = document.getElementById("ap-cap-select");
+    const visSel = document.getElementById("ap-vision-select");
+    const metaEl = document.getElementById("ap-meta-summary");
+    const logEl = document.getElementById("ap-activity-log");
+
+    if (badge) {
+      badge.textContent = s.enabled ? "Active · $0" : "Paused";
+      badge.style.color = s.enabled ? "#6EE7B7" : "#FCD34D";
+      badge.style.borderColor = s.enabled ? "rgba(16,185,129,0.35)" : "rgba(245,158,11,0.35)";
+      badge.style.background = s.enabled ? "rgba(16,185,129,0.16)" : "rgba(245,158,11,0.14)";
+    }
+    if (toggleBtn) toggleBtn.textContent = s.enabled ? "Pause" : "Resume";
+    if (modeSel && s.mode) modeSel.value = s.mode;
+    if (capSel && s.daily_cap) capSel.value = String(s.daily_cap);
+    if (visSel && s.min_vision_score) visSel.value = String(s.min_vision_score);
+    if (metaEl) metaEl.textContent = `${data.today_count || 0} / ${data.daily_cap || 2} · Next: ${data.next_section || "News"}`;
+
+    if (logEl) {
+      const logs = data.logs || [];
+      if (!logs.length) {
+        logEl.innerHTML = `<div style="padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);color:#64748B;">No Autopilot runs yet. Click <strong>Run 1 Now</strong> to test the AI Vision Photo Gate &amp; All-Section Publisher.</div>`;
+        return;
+      }
+      logEl.innerHTML = logs.map((row) => {
+        const stColor = row.status === "published" ? "#6EE7B7" : (row.status === "queued" ? "#7DD3FC" : "#94A3B8");
+        const visBadge = row.vision_score ? `<span style="padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7DD3FC;font-size:10.5px;font-weight:700;">Vision ${row.vision_score}/10</span>` : "";
+        const linkHtml = row.wp_url ? `<a href="${esc(row.wp_url)}" target="_blank" rel="noopener" style="color:#38BDF8;text-decoration:none;font-size:11px;font-weight:600;">View Live ↗</a>` : "";
+        const unpubHtml = (row.wp_post_id && row.status === "published") ? `<button type="button" class="btn btn-ghost btn-xs btn-ap-unpublish" data-wpid="${row.wp_post_id}" data-logid="${row.id}" style="height:22px;padding:0 7px;font-size:10.5px;color:#FCA5A5;">Unpublish</button>` : "";
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;border-radius:9px;background:rgba(5,9,18,0.85);border:1px solid rgba(255,255,255,0.06);">
+            <div style="flex:1;min-width:200px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                <span style="font-size:10.5px;font-weight:700;color:${stColor};text-transform:uppercase;">${esc(row.status)}</span>
+                <span style="font-size:10.5px;color:#64748B;">· ${esc(row.section)} · ${esc(String(row.created_at || "").slice(0, 16).replace("T", " "))}</span>
+                ${visBadge}
+              </div>
+              <div style="font-size:12.5px;font-weight:600;color:#F1F5F9;">${esc(row.headline)}</div>
+              ${row.vision_reason ? `<div style="font-size:11px;color:#94A3B8;margin-top:2px;">${esc(row.vision_reason)}</div>` : ""}
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${linkHtml}
+              ${unpubHtml}
+            </div>
+          </div>`;
+      }).join("");
+
+      logEl.querySelectorAll(".btn-ap-unpublish").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const wpid = Number(btn.getAttribute("data-wpid"));
+          const lid = Number(btn.getAttribute("data-logid"));
+          btn.disabled = true;
+          btn.textContent = "…";
+          try {
+            const res = await fetch("/api/autopilot/unpublish", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ wp_post_id: wpid, log_id: lid }),
+            });
+            if (!res.ok) throw new Error("Unpublish failed");
+            if (typeof window.showToast === "function") window.showToast("Moved post back to WordPress Draft.", "success");
+            loadAutopilotStatus();
+          } catch (e) {
+            btn.disabled = false;
+            btn.textContent = "Unpublish";
+            if (typeof window.showToast === "function") window.showToast(e.message || "Could not unpublish.", "warning");
+          }
+        });
+      });
+    }
+  };
+
+  const loadAutopilotStatus = async () => {
+    try {
+      const res = await fetch("/api/autopilot/status", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = await res.json();
+      renderAutopilot(data);
+    } catch (_) {}
+  };
+
+  const saveSettings = async (patch) => {
+    try {
+      const res = await fetch("/api/autopilot/settings", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      if (res.ok) {
+        if (typeof window.showToast === "function") window.showToast("Autopilot settings saved.", "success");
+        loadAutopilotStatus();
+      }
+    } catch (_) {}
+  };
+
+  document.getElementById("btn-ap-toggle")?.addEventListener("click", () => {
+    const cur = apState?.settings?.enabled ?? true;
+    saveSettings({ enabled: !cur });
+  });
+  document.getElementById("ap-mode-select")?.addEventListener("change", (e) => saveSettings({ mode: e.target.value }));
+  document.getElementById("ap-cap-select")?.addEventListener("change", (e) => saveSettings({ daily_cap: Number(e.target.value) }));
+  document.getElementById("ap-vision-select")?.addEventListener("change", (e) => saveSettings({ min_vision_score: Number(e.target.value) }));
+
+  document.getElementById("btn-ap-run-now")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btn-ap-run-now");
+    const outBox = document.getElementById("ap-run-result");
+    if (!btn) return;
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Running AI Vision…";
+    if (outBox) {
+      outBox.classList.remove("hidden");
+      outBox.textContent = "Selecting safe story, verifying photo with AI Vision (≥ 8/10), and writing article…";
+    }
+    try {
+      const res = await fetch("/api/autopilot/run", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ignore_cap: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Autopilot run failed");
+      if (outBox) {
+        if (data.skipped) {
+          outBox.textContent = `Skipped: ${data.reason || "No eligible candidate"}`;
+        } else {
+          outBox.innerHTML = `<strong>${esc(data.status?.toUpperCase() || "DONE")} (${esc(data.section)}):</strong> ${esc(data.headline)} · <strong>Vision ${data.vision_score}/10</strong> — ${esc(data.vision_reason || "")} ${data.wp_url ? `· <a href="${esc(data.wp_url)}" target="_blank" rel="noopener" style="color:#38BDF8;">View Live ↗</a>` : ""}`;
+        }
+      }
+      loadAutopilotStatus();
+    } catch (e) {
+      if (outBox) outBox.textContent = `Error: ${e.message || "Autopilot failed"}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  });
+
+  document.querySelectorAll('[data-view="connections"]').forEach((el) => {
+    el.addEventListener("click", () => setTimeout(loadAutopilotStatus, 250));
+  });
+  setTimeout(loadAutopilotStatus, 1800);
+})();
