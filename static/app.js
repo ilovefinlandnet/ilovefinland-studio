@@ -10995,6 +10995,8 @@ ${content}`;
 
     // Export helpers for automation & testing
     window.loadPackage = loadPackage;
+    window.openStoryDetailsModal = openStoryDetailsModal;
+    window.openCreateArticleFromIdea = openCreateArticleFromIdea;
     window.switchView = switchView;
     window.loadResearch = loadResearch;
     window.loadWeeklyPlan = loadWeeklyPlan;
@@ -11439,53 +11441,78 @@ ${content}`;
   };
   setInterval(syncChannelPills, 1500);
 
-  // 5. Today's Top 5 Newsroom Strip inside Article Suggestions
-  const renderTop5Strip = async () => {
+  // 5. Today's Top 5 Newsroom Strip inside Article Suggestions (v158.0: unique outlets + clickable cards + live refresh)
+  const renderTop5Strip = async (forceRefresh = false) => {
     const strip = document.getElementById("ideas-top5-strip");
-    if (!strip || strip.dataset.loaded === "1") return;
+    if (!strip || (!forceRefresh && strip.dataset.loaded === "1")) return;
     try {
       const res = await fetch("/api/calendar/plan", { credentials: "same-origin" });
       if (!res.ok) return;
       const data = await res.json();
       const list = Array.isArray(data) ? data : (data.ideas || data.items || []);
       if (!list.length) return;
-      const ranked = [...list]
-        .sort((a, b) => ((Number(b.source_count || 1) * 20 + Number(b.relevance_score || 50)) - (Number(a.source_count || 1) * 20 + Number(a.relevance_score || 50))))
+      const activeOnly = list.filter((x) => (x.status || "suggested") === "suggested" && !x.is_covered);
+      const pool = activeOnly.length >= 5 ? activeOnly : list;
+      const ranked = [...pool]
+        .sort((a, b) => {
+          const aOut = Number(a.unique_outlet_count || 1);
+          const bOut = Number(b.unique_outlet_count || 1);
+          const aEvPenalty = (String(a.outlet || "").toLowerCase().includes("city of helsinki")) ? -15 : 0;
+          const bEvPenalty = (String(b.outlet || "").toLowerCase().includes("city of helsinki")) ? -15 : 0;
+          const aScore = aOut * 30 + (a.is_breaking ? 25 : 0) + Number(a.relevance_score || 50) + aEvPenalty;
+          const bScore = bOut * 30 + (b.is_breaking ? 25 : 0) + Number(b.relevance_score || 50) + bEvPenalty;
+          if (bScore !== aScore) return bScore - aScore;
+          return (Number(b.id) || 0) - (Number(a.id) || 0);
+        })
         .slice(0, 5);
       strip.dataset.loaded = "1";
       strip.classList.remove("hidden");
       strip.innerHTML = `
         <div class="newsroom-top5-head">
           <div style="font-size:11.5px;font-weight:700;color:#7DD3FC;letter-spacing:0.04em;text-transform:uppercase;">Today's Top 5 for ILoveFinland</div>
-          <span style="font-size:11px;color:#64748B;">Ranked by multi-outlet Finnish coverage</span>
+          <span style="font-size:11px;color:#64748B;">Click any card for details · or Write Story</span>
         </div>
         <div class="newsroom-top5-grid">
-          ${ranked.map((item, idx) => `
-            <div class="newsroom-top5-card">
+          ${ranked.map((item, idx) => {
+            const uOut = Number(item.unique_outlet_count || 1);
+            const outLabel = uOut > 1 ? ` · ${uOut} outlets` : (item.outlet ? ` · ${item.outlet.split("(")[0].trim()}` : "");
+            return `
+            <div class="newsroom-top5-card" data-top5-idx="${idx}" style="cursor:pointer;" title="Click to read story details">
               <div>
-                <div style="font-size:10px;color:#38BDF8;font-weight:700;margin-bottom:4px;">#${idx + 1} · ${esc(item.section || "News")}${item.source_count > 1 ? ` · ${item.source_count} outlets` : ""}</div>
+                <div style="font-size:10px;color:#38BDF8;font-weight:700;margin-bottom:4px;">#${idx + 1} · ${esc(item.section || "News")}${esc(outLabel)}</div>
                 <div class="newsroom-top5-title">${esc(item.title || item.topic || "")}</div>
               </div>
-              <button type="button" class="btn btn-secondary btn-xs btn-top5-write" data-title="${esc(item.title || item.topic || "")}" data-url="${esc(item.source_url || item.url || "")}" style="width:100%;height:26px;font-size:11px;font-weight:600;">Write Story</button>
-            </div>
-          `).join("")}
+              <button type="button" class="btn btn-secondary btn-xs btn-top5-write" data-top5-idx="${idx}" style="width:100%;height:26px;font-size:11px;font-weight:600;">Write Story</button>
+            </div>`;
+          }).join("")}
         </div>`;
+      strip.querySelectorAll(".newsroom-top5-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          const idx = Number(card.getAttribute("data-top5-idx"));
+          const item = ranked[idx];
+          if (item && typeof window.openStoryDetailsModal === "function") {
+            window.openStoryDetailsModal(item);
+          }
+        });
+      });
       strip.querySelectorAll(".btn-top5-write").forEach((b) => {
-        b.addEventListener("click", () => {
-          const title = b.getAttribute("data-title") || "";
-          const url = b.getAttribute("data-url") || "";
-          const topicInp = document.getElementById("input-topic");
-          const linkInp = document.getElementById("input-links");
-          if (topicInp) topicInp.value = title;
-          if (linkInp && url) linkInp.value = url;
-          const createBtn = document.querySelector('[data-view="create"]');
-          if (createBtn) createBtn.click();
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const idx = Number(b.getAttribute("data-top5-idx"));
+          const item = ranked[idx];
+          if (item && typeof window.openCreateArticleFromIdea === "function") {
+            window.openCreateArticleFromIdea(item);
+          }
         });
       });
     } catch (_) {}
   };
+  window.refreshTop5Strip = () => renderTop5Strip(true);
   document.querySelectorAll('[data-view="ideas"]').forEach((el) => {
-    el.addEventListener("click", () => setTimeout(renderTop5Strip, 350));
+    el.addEventListener("click", () => setTimeout(() => renderTop5Strip(true), 250));
+  });
+  document.getElementById("btn-scan-ideas")?.addEventListener("click", () => {
+    setTimeout(() => renderTop5Strip(true), 3500);
   });
 })();
 

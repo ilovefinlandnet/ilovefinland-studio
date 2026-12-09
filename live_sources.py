@@ -1054,7 +1054,7 @@ def fetch_live_finnish_news(max_items: int = 120, timeout: float = 2.5) -> List[
             res_trans = batch_map.get(item["raw_title"])
             if res_trans and res_trans != item["raw_title"]:
                 item["title"] = res_trans
-                item["source_claim"] = f"Finnish original: {item['raw_title']}. {item['description']}"
+                item["source_claim"] = item["description"] if not re.search(r"[äöåÄÖÅ]", item.get("description") or "") else res_trans
 
     # Check cached translations for any remaining items
     for item in items:
@@ -1062,7 +1062,7 @@ def fetch_live_finnish_news(max_items: int = 120, timeout: float = 2.5) -> List[
             trans = _TRANSLATION_CACHE[item["raw_title"]]
             if trans and trans != item["raw_title"]:
                 item["title"] = trans
-                item["source_claim"] = f"Finnish original: {item['raw_title']}. {item['description']}"
+                item["source_claim"] = item["description"] if not re.search(r"[äöåÄÖÅ]", item.get("description") or "") else trans
 
     # Merge duplicate stories reported by multiple news companies into ONE enriched suggestion
     items = _dedupe_and_merge_news_items(items)

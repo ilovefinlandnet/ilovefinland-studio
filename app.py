@@ -540,7 +540,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "ILoveFinland Studio",
-                    "app_version": "157.0",
+                    "app_version": "158.0",
                     "milestone": 2,
                     "integrations": INTEGRATIONS_STATUS,
                     "pg_sync": pg_status,
@@ -778,6 +778,19 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                             ideas_list = get_weekly_plan(db_path=db_path)
                 except Exception:
                     pass
+                # Clean raw 'Finnish original: ...' text & compute accurate unique news outlet count (v158.0)
+                for _it in ideas_list:
+                    _sc = str(_it.get("source_claim") or "")
+                    if _sc.lower().startswith("finnish original:"):
+                        _it["source_claim"] = ""
+                    # Compute unique news publishers (so 20 recurring City of Helsinki Events dates = 1 source, not 21 outlets)
+                    _srcs = _it.get("sources") or []
+                    _uniq_outlets = {
+                        str(s.get("outlet") or "").split("(")[0].strip().lower()
+                        for s in _srcs
+                        if isinstance(s, dict) and s.get("outlet")
+                    }
+                    _it["unique_outlet_count"] = max(1, len(_uniq_outlets)) if _uniq_outlets else 1
                 self._send_json({
                     "ideas": ideas_list,
                     "last_scan": get_last_scan_info(db_path=db_path),
