@@ -9305,3 +9305,132 @@ body,
   background: rgba(12, 22, 42, 0.96) !important;
   transform: translateY(-1px);
 }
+
+
+/* v159.0: Google AI Pro Bridge (Nano Banana + Veo + Pro Article + Instant Cmd+V Paste) */
+.gpro-bridge-card {
+  margin-top: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(8, 22, 48, 0.94) 0%, rgba(11, 35, 62, 0.9) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.gpro-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.gpro-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #E0F2FE;
+  letter-spacing: 0.02em;
+}
+.gpro-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #34D399;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.gpro-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.gpro-chip {
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: #CBD5E1;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 6px;
+  padding: 3.5px 8px;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+.gpro-chip:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #FFFFFF;
+}
+.gpro-chip.active {
+  background: rgba(2, 132, 199, 0.32);
+  border-color: #38BDF8;
+  color: #FFFFFF;
+  font-weight: 700;
+}
+.gpro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.gpro-btn {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5.5px 9.5px;
+  border-radius: 7px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 120ms ease;
+  white-space: nowrap;
+}
+.gpro-btn-primary {
+  background: linear-gradient(135deg, #0284C7 0%, #0EA5E9 100%);
+  color: #FFFFFF;
+  border: none;
+}
+.gpro-btn-primary:hover { filter: brightness(1.08); }
+.gpro-btn-soft {
+  background: rgba(14, 116, 144, 0.28);
+  color: #BAE6FD;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+.gpro-btn-soft:hover { background: rgba(14, 116, 144, 0.45); color: #FFFFFF; }
+.gpro-btn-paste {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6EE7B7;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+.gpro-btn-paste:hover { background: rgba(16, 185, 129, 0.28); color: #FFFFFF; }
+.gpro-btn-link {
+  background: rgba(255, 255, 255, 0.06);
+  color: #E2E8F0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.gpro-btn-link:hover { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }
+.gpro-hint {
+  font-size: 0.68rem;
+  color: #94A3B8;
+  line-height: 1.35;
+}
+.gpro-toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: #0F2442;
+  color: #E0F2FE;
+  border: 1px solid #38BDF8;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 180ms ease;
+  z-index: 99999;
+}
+.gpro-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.gpro-toast.err { border-color: #FB7185; color: #FFE4E6; background: #4C0519; }
