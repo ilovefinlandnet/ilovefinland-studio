@@ -1788,10 +1788,17 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 "status": wp_status,
             }
 
-            # 1. Section Taxonomy (ilf_section)
+            # 1. Section Taxonomy (ilf_section) + Automatic Event Metadata (A-Z Live Events)
             sec_key = (art.get("section") or "News").lower().strip()
             if sec_key in wp_sec_map:
                 post_payload["ilf_section"] = [wp_sec_map[sec_key]]
+            try:
+                from event_meta_helper import extract_wp_event_meta
+                ev_meta = extract_wp_event_meta(headline, content, sec_key)
+                if ev_meta:
+                    post_payload.setdefault("meta", {}).update(ev_meta)
+            except Exception:
+                pass
 
             # 2. Category Taxonomy (categories)
             cat_key = (art.get("category") or "Finland").lower().strip()

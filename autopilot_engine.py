@@ -488,6 +488,26 @@ def _publish_article_to_wordpress(article: Dict[str, Any], uploads_dir: Path, st
     if cat_ids:
         post_payload["categories"] = cat_ids
 
+    # Attach ilf_section taxonomy + automatic Event metadata so What's On in Finland updates live!
+    wp_sec_map = {
+        "news": 2, "things to do": 3, "events": 4, "finland guide": 5,
+        "food & restaurants": 6, "food": 6, "travel": 7,
+    }
+    sec_key = str(article.get("section") or "News").lower().strip()
+    if sec_key in wp_sec_map:
+        post_payload["ilf_section"] = [wp_sec_map[sec_key]]
+    try:
+        from event_meta_helper import extract_wp_event_meta
+        ev_meta = extract_wp_event_meta(
+            str(article.get("headline") or ""),
+            str(article.get("body_html") or ""),
+            sec_key,
+        )
+        if ev_meta:
+            post_payload.setdefault("meta", {}).update(ev_meta)
+    except Exception:
+        pass
+
     created = _wp_req("POST", "/wp-json/wp/v2/posts", post_payload)
     return {
         "post_id": int(created.get("id") or 0),
