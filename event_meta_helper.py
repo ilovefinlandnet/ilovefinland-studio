@@ -96,3 +96,29 @@ def extract_wp_event_meta(title: str, content_html: str, section: str) -> Dict[s
     if price:
         meta["_ilf_event_price"] = price
     return meta
+
+
+# Verified Real Finland Media Library Vault (WordPress Media IDs already verified on ilovefinland.net)
+VERIFIED_FINLAND_MEDIA_VAULT = {
+    "Helsinki": 29524,      # helsinki-neighborhood-street.jpg
+    "Turku": 29491,         # travel-turku-archipelago-2026.jpg
+    "Archipelago": 29491,   # travel-turku-archipelago-2026.jpg
+    "Sauna": 29526,         # finnish-sauna-helsinki.jpg
+    "Food": 29497,          # food-lohikeitto-helsinki-2026.jpg
+    "Transit": 29503,       # guide-helsinki-transit-2026.jpg
+    "Finland": 29524,       # safe verified Finland default
+}
+
+
+def get_verified_vault_media_id(title: str, section: str = "") -> int:
+    """Return a pre-verified WordPress Media ID of real Finland photography if all else fails."""
+    low = f"{title or ''} {section or ''}".lower()
+    if any(k in low for k in ("turku", "archipelago", "seili", "aura river")):
+        return VERIFIED_FINLAND_MEDIA_VAULT["Turku"]
+    if any(k in low for k in ("sauna", "spa", "wellness")):
+        return VERIFIED_FINLAND_MEDIA_VAULT["Sauna"]
+    if any(k in low for k in ("food", "soup", "restaurant", "cafe", "bakery", "lohikeitto")):
+        return VERIFIED_FINLAND_MEDIA_VAULT["Food"]
+    if any(k in low for k in ("bus", "train", "tram", "metro", "transit", "hsl", "vr ")):
+        return VERIFIED_FINLAND_MEDIA_VAULT["Transit"]
+    return VERIFIED_FINLAND_MEDIA_VAULT["Helsinki"]

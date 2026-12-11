@@ -483,6 +483,15 @@ def _publish_article_to_wordpress(article: Dict[str, Any], uploads_dir: Path, st
         "excerpt": str(article.get("short_description") or "").strip(),
         "status": status,
     }
+    if not featured_media_id:
+        try:
+            from event_meta_helper import get_verified_vault_media_id
+            featured_media_id = get_verified_vault_media_id(
+                str(article.get("headline") or ""),
+                str(article.get("section") or ""),
+            )
+        except Exception:
+            pass
     if featured_media_id:
         post_payload["featured_media"] = featured_media_id
     if cat_ids:

@@ -31,7 +31,8 @@ _STOP_WORDS: Set[str] = {
     "will", "can", "could", "should", "may", "might", "after", "before", "during",
     "over", "under", "into", "about", "your", "our", "their", "its", "all", "best",
     "top", "guide", "complete", "update", "news", "report", "reports", "reported",
-    "major", "serious", "closed", "open", "opens", "opening", "year", "years", "day",
+    "major", "serious", "closed", "close", "closing", "open", "opens", "opening", "year", "years", "day",
+    "fail", "fails", "failed", "convince", "critics", "arguments", "debate", "continues",
     "days", "week", "weeks", "month", "months", "today", "tomorrow", "now", "here",
     "there", "still", "just", "also", "very", "much", "many", "some", "few", "first",
     "second", "third", "last", "next", "make", "makes", "made", "take", "takes",
@@ -67,6 +68,13 @@ _BAD_META_TOKENS = (
     "postcard", "engraving", "lithograph", "oil on canvas", "watercolor", "drawing",
     "gravestone", "memorial plaque", "historical archive", "museum object",
     "book cover", "newspaper page", "floor plan", "diagram", "schematic",
+    # Hard Non-Finland / Foreign Storefront Blacklist (v161.0)
+    "united states", "u.s.a", "st paul", "minnesota", "minneapolis", "california",
+    "new york", "texas", "florida", "chicago", "seattle", "washington, d.c",
+    "target store", "walmart", "boarded up", "boarded-up", "united kingdom",
+    "england", "london", "scotland", "australia", "sydney", "melbourne",
+    "canada", "toronto", "vancouver", "germany", "berlin", "munich",
+    "france", "paris", "spain", "madrid", "italy", "rome", "protest sign",
 )
 
 _OLD_YEAR_RE = re.compile(r"\b(18\d{2}|19[0-8]\d)\b")
@@ -308,10 +316,16 @@ def _build_search_queries(
     return deduped[:6], [k.lower() for k in headline_kws], det_city
 
 
-def _is_junk_candidate(title_l: str, desc_l: str, cats_l: str, allow_historical: bool = False) -> bool:
+def _is_junk_candidate(
+    title_l: str,
+    desc_l: str,
+    cats_l: str,
+    allow_historical: bool = False,
+    artist_l: str = "",
+) -> bool:
     if any(tok in title_l for tok in _BAD_FILENAME_TOKENS):
         return True
-    meta_blob = f"{desc_l} {cats_l}"
+    meta_blob = f"{title_l} {desc_l} {cats_l} {artist_l}"
     if any(tok in meta_blob for tok in _BAD_META_TOKENS):
         return True
     if not allow_historical:
@@ -475,10 +489,9 @@ def _search_wikipedia_lead_photo(
             desc = _strip_html((meta.get("ImageDescription") or {}).get("value") or "")
             cats = _strip_html((meta.get("Categories") or {}).get("value") or "")
             date_orig = _strip_html((meta.get("DateTimeOriginal") or {}).get("value") or "")
-            if _is_junk_candidate(img_name.lower(), desc.lower(), cats.lower(), allow_historical=allow_historical):
-                continue
-
             artist = _strip_html((meta.get("Artist") or {}).get("value") or "")
+            if _is_junk_candidate(img_name.lower(), desc.lower(), cats.lower(), allow_historical=allow_historical, artist_l=artist.lower()):
+                continue
             if not artist or len(artist) > 80:
                 artist = "Wikimedia Commons Contributor"
             artist = re.sub(r"\s*\([^)]{20,}\)", "", artist).strip() or "Wikimedia Commons Contributor"
@@ -564,11 +577,10 @@ def _search_commons_candidates(
         obj_name = _strip_html((meta.get("ObjectName") or {}).get("value") or "")
         cats = _strip_html((meta.get("Categories") or {}).get("value") or "")
         date_orig = _strip_html((meta.get("DateTimeOriginal") or {}).get("value") or "")
-
-        if _is_junk_candidate(title_l, f"{obj_name} {desc}".lower(), cats.lower(), allow_historical=allow_historical):
-            continue
-
         artist = _strip_html((meta.get("Artist") or {}).get("value") or "")
+
+        if _is_junk_candidate(title_l, f"{obj_name} {desc}".lower(), cats.lower(), allow_historical=allow_historical, artist_l=artist.lower()):
+            continue
         if not artist or len(artist) > 80:
             artist = "Wikimedia Commons Contributor"
         artist = re.sub(r"\s*\([^)]{20,}\)", "", artist).strip() or "Wikimedia Commons Contributor"
@@ -633,10 +645,9 @@ def _search_openverse_candidates(
             title = str(item.get("title") or "").strip()
             tags_list = [str(t.get("name") or "") for t in (item.get("tags") or []) if isinstance(t, dict)]
             tags_str = " ".join(tags_list)
-            if _is_junk_candidate(title.lower(), tags_str.lower(), "", allow_historical=allow_historical):
-                continue
-
             creator = str(item.get("creator") or "Openverse Contributor").strip()
+            if _is_junk_candidate(title.lower(), tags_str.lower(), "", allow_historical=allow_historical, artist_l=creator.lower()):
+                continue
             if len(creator) > 70:
                 creator = creator[:67] + "..."
             lic = str(item.get("license") or "CC BY").upper()
